@@ -6,6 +6,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// ── Auth ─────────────────────────────────────────────────────────────────────
 Route::get('/login', function () {
     return view('auth.login');
 })->name('login');
@@ -17,7 +18,64 @@ Route::get('/register', function () {
 Route::post('/register', [\App\Http\Controllers\AuthController::class, 'register']);
 Route::post('/login', [\App\Http\Controllers\AuthController::class, 'login']);
 Route::get('/verify-email/{token}', [\App\Http\Controllers\AuthController::class, 'verify']);
+Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])->name('logout');
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->name('dashboard');
+// ── Workspace Setup (no workspace guard here — this IS the gate) ──────────────
+Route::middleware('auth')->group(function () {
+    Route::get('/workspace/setup', [\App\Http\Controllers\WorkspaceSetupController::class, 'show'])
+         ->name('workspace.setup');
+    Route::post('/workspace/create', [\App\Http\Controllers\WorkspaceSetupController::class, 'create'])
+         ->name('workspace.create');
+    Route::post('/workspace/join-code', [\App\Http\Controllers\WorkspaceSetupController::class, 'joinByCode'])
+         ->name('workspace.joinByCode');
+    Route::post('/workspace/request-join', [\App\Http\Controllers\WorkspaceSetupController::class, 'requestJoin'])
+         ->name('workspace.requestJoin');
+    Route::post('/workspace/{workspace}/switch', [\App\Http\Controllers\WorkspaceSetupController::class, 'switch'])
+         ->name('workspace.switch');
+});
+
+// ── Tenant App (requires auth + workspace) ────────────────────────────────────
+Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])->group(function () {
+    Route::get('/dashboard', function () {
+        return view('dashboard');
+    })->name('dashboard');
+
+    // Workspace member management (owner only)
+    Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
+        Route::get('/requests', [\App\Http\Controllers\WorkspaceMemberController::class, 'requests'])
+             ->name('requests');
+        Route::post('/requests/{joinRequest}/accept', [\App\Http\Controllers\WorkspaceMemberController::class, 'accept'])
+             ->name('requests.accept');
+        Route::post('/requests/{joinRequest}/reject', [\App\Http\Controllers\WorkspaceMemberController::class, 'reject'])
+             ->name('requests.reject');
+        Route::post('/regenerate-code', [\App\Http\Controllers\WorkspaceMemberController::class, 'regenerateCode'])
+             ->name('regenerateCode');
+        Route::post('/members/role', [\App\Http\Controllers\WorkspaceMemberController::class, 'updateRole'])
+             ->name('members.updateRole');
+    });
+
+    // Space Management
+    Route::prefix('spaces')->name('spaces.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SpaceController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SpaceController::class, 'store'])->name('store');
+        Route::get('/{space}', [\App\Http\Controllers\SpaceController::class, 'show'])->name('show');
+        Route::post('/{space}/members', [\App\Http\Controllers\SpaceController::class, 'addMember'])->name('members.add');
+        Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
+        Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
+    });
+});
+
+// ── System Admin ──────────────────────────────────────────────────────────────
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', function () {
+        return view('admin.dashboard');
+    })->name('dashboard');
+
+    Route::get('/workspaces', [\App\Http\Controllers\Admin\WorkspaceController::class, 'index'])
+         ->name('workspaces.index');
+    Route::post('/workspaces', [\App\Http\Controllers\Admin\WorkspaceController::class, 'store'])
+         ->name('workspaces.store');
+
+    Route::get('/users/search', [\App\Http\Controllers\Admin\UserController::class, 'search'])
+         ->name('users.search');
+});

@@ -30,6 +30,11 @@ class AuthController extends Controller
             }
 
             $request->session()->regenerate();
+            
+            if (Auth::user()->is_system_admin) {
+                return redirect()->intended('admin/dashboard');
+            }
+            
             return redirect()->intended('dashboard');
         }
 
@@ -69,7 +74,7 @@ class AuthController extends Controller
         // Send Email Verification
         Mail::send('emails.verify', ['token' => $token, 'user' => $user], function($message) use ($request) {
             $message->to($request->email);
-            $message->subject('Verify your Captain TAMS account');
+            $message->subject('Verify your Captain account');
         });
 
         return back()->with([
@@ -93,5 +98,13 @@ class AuthController extends Controller
         ]);
 
         return redirect('/login')->with('success', 'Email verified successfully! You can now log in.');
+    }
+
+    public function logout(\Illuminate\Http\Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect('/login');
     }
 }

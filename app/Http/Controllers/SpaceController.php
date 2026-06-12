@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Space;
+use App\Models\User;
+use Illuminate\Http\Request;
+
+class SpaceController extends Controller
+{
+    private function getActiveWorkspace()
+    {
+        $activeWorkspaceId = session('active_workspace_id');
+        if (!$activeWorkspaceId) {
+            $activeWorkspaceId = auth()->user()->workspaces()->first()->id;
+        }
+
+        return auth()->user()->workspaces()->where('workspaces.id', $activeWorkspaceId)->firstOrFail();
+    }
+
+    public function index()
+    {
+        $workspace = $this->getActiveWorkspace();
+        $spaces = $workspace->spaces()->withCount('members')->get();
+
+        return view('spaces.index', compact('workspace', 'spaces'));
+    }
+
+    public function store(Request $request)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can create spaces.');
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $workspace->spaces()->create([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'created_by' => auth()->id(),
+        ]);
+
+        return back()->with('success', 'Space "' . $data['name'] . '" created successfully.');
+    }
+
+    public function show(Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403, 'Unauthorized access to this space.');
+        }
+        
+        $space->load('members', 'creator');
+
+        $availableMembers = $workspace->users()->whereNotIn('users.id', $space->members->pluck('id'))->get();
+
+        return view('spaces.show', compact('workspace', 'space', 'availableMembers'));
+    }
+
+    public function addMember(Request $request, Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
+            if (!$isSpaceAdmin) {
+                abort(403, 'You do not have permission to add members to this space.');
+            }
+        }
+
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'role' => 'required|in:member,space_admin'
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+        if (!$workspace->hasUser($user)) {
+            abort(403, 'User is not in this workspace.');
+        }
+
+        $space->members()->syncWithoutDetaching([
+            $user->id => ['role' => $request->role]
+        ]);
+
+        return back()->with('success', 'Member added to space successfully.');
+    }
+
+    public function updateRole(Request $request, Space $space, User $user)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
+            if (!$isSpaceAdmin) {
+                abort(403, 'You do not have permission to manage members in this space.');
+            }
+        }
+
+        $request->validate([
+            'role' => 'required|in:member,space_admin'
+        ]);
+
+        $space->members()->updateExistingPivot($user->id, [
+            'role' => $request->role
+        ]);
+
+        return back()->with('success', 'Member role updated.');
+    }
+
+    public function removeMember(Space $space, User $user)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
+            if (!$isSpaceAdmin) {
+                abort(403, 'You do not have permission to remove members from this space.');
+            }
+        }
+
+        $space->members()->detach($user->id);
+
+        return back()->with('success', 'Member removed from space.');
+    }
+}

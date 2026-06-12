@@ -38,7 +38,7 @@
         </style>
     @endif
 
-    <form method="POST" action="/register" class="space-y-4">
+    <form method="POST" action="/register" class="space-y-4" id="register-form">
         @csrf
         <div class="grid grid-cols-2 gap-4">
             <div>
@@ -74,10 +74,28 @@
             <input id="password_confirmation" name="password_confirmation" type="password" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors text-sm font-medium" placeholder="Confirm your password">
         </div>
 
-        <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500  focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors mt-6">
-            Get started
+        <button type="submit" id="submit-btn" class="w-full flex items-center justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors mt-6">
+            <span id="btn-text">Get started</span>
+            <i class='bx bx-loader-alt animate-spin hidden ml-2 text-lg' id="btn-spinner"></i>
         </button>
     </form>
+
+    <script>
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            if (!this.checkValidity()) {
+                return;
+            }
+            
+            const btn = document.getElementById('submit-btn');
+            const text = document.getElementById('btn-text');
+            const spinner = document.getElementById('btn-spinner');
+            
+            btn.disabled = true;
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            text.innerText = 'Setting up...';
+            spinner.classList.remove('hidden');
+        });
+    </script>
 
     <p class="mt-8 text-center text-sm text-slate-600 font-medium">
         Already have an account? 

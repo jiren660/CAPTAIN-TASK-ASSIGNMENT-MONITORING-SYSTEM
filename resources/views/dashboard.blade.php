@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Dashboard')
-@section('header_title', 'Welcome back, Jane 👋')
+@section('header_title', 'Welcome back, ' . auth()->user()->first_name . ' 👋')
 
 @section('content')
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">

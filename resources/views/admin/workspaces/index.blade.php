@@ -1,0 +1,200 @@
+@extends('layouts.admin')
+
+@section('title', 'Workspaces')
+@section('header_title', 'Workspace Management')
+
+@section('content')
+    <div class="mb-6 flex justify-between items-center">
+        <div>
+            <h2 class="text-2xl font-black text-slate-800">Workspaces</h2>
+            <p class="text-slate-500 font-bold text-sm mt-1">Provision and manage all tenant workspaces.</p>
+        </div>
+        <button onclick="document.getElementById('create-workspace-modal').classList.remove('hidden')"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-5 rounded-xl shadow-sm transition-colors flex items-center gap-2">
+            <i class='bx bx-plus text-lg'></i> New Workspace
+        </button>
+    </div>
+
+    @if(session('success'))
+        <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold flex items-center gap-3">
+            <i class='bx bx-check-circle text-xl'></i> {{ session('success') }}
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-bold flex items-center gap-3">
+            <i class='bx bx-error-circle text-xl'></i> {{ session('error') }}
+        </div>
+    @endif
+
+    <!-- Workspaces Table -->
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200">
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Workspace</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Type</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Owner</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Join Code</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Members</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Created</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @forelse($workspaces as $workspace)
+                    @php $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first(); @endphp
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-4 px-6">
+                            <div class="font-bold text-slate-900">{{ $workspace->name }}</div>
+                            @if($workspace->description)
+                                <div class="text-xs text-slate-400 font-medium mt-0.5 truncate max-w-[180px]">{{ $workspace->description }}</div>
+                            @endif
+                        </td>
+                        <td class="py-4 px-6">
+                            @php $typeColors = ['company' => 'bg-blue-100 text-blue-700', 'team' => 'bg-purple-100 text-purple-700', 'personal' => 'bg-slate-100 text-slate-600']; @endphp
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-black {{ $typeColors[$workspace->type] ?? 'bg-slate-100 text-slate-600' }} capitalize">{{ $workspace->type }}</span>
+                        </td>
+                        <td class="py-4 px-6">
+                            @if($owner)
+                                <div class="flex items-center gap-2">
+                                    <img class="w-6 h-6 rounded-full"
+                                         src="https://ui-avatars.com/api/?name={{ urlencode($owner->first_name . '+' . $owner->last_name) }}&background=e0e7ff&color=4f46e5&size=32" alt="">
+                                    <span class="text-sm font-bold text-slate-800">{{ $owner->first_name }} {{ $owner->last_name }}</span>
+                                </div>
+                            @else
+                                <span class="text-xs font-bold px-2 py-1 bg-amber-100 text-amber-700 rounded-lg">No Owner</span>
+                            @endif
+                        </td>
+                        <td class="py-4 px-6">
+                            <span class="font-mono font-bold text-sm text-indigo-700 tracking-wider">{{ $workspace->join_code ?? '—' }}</span>
+                        </td>
+                        <td class="py-4 px-6 text-sm font-bold text-slate-600">{{ $workspace->users()->count() }}</td>
+                        <td class="py-4 px-6 text-sm font-bold text-slate-500">{{ $workspace->created_at->format('M d, Y') }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="py-10 px-6 text-center text-slate-500 font-bold">No workspaces yet. Create one to get started.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Create Workspace Modal -->
+    <div id="create-workspace-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="font-extrabold text-lg text-slate-800">Create Workspace</h3>
+                <button onclick="document.getElementById('create-workspace-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+            <form action="{{ route('admin.workspaces.store') }}" method="POST" class="p-6 space-y-5">
+                @csrf
+
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Workspace Name</label>
+                    <input type="text" name="name" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-bold text-slate-800 outline-none transition-all" placeholder="e.g. Acme Corporation">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Workspace Type</label>
+                    <div class="flex gap-3">
+                        @foreach(['company' => 'Company', 'team' => 'Team', 'personal' => 'Personal'] as $val => $label)
+                        <label class="flex-1 cursor-pointer">
+                            <input type="radio" name="type" value="{{ $val }}" class="sr-only peer" {{ $val === 'company' ? 'checked' : '' }}>
+                            <div class="py-2.5 text-center rounded-xl border-2 border-slate-200 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 hover:border-indigo-300 transition-all text-sm font-bold text-slate-600">{{ $label }}</div>
+                        </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
+                    <textarea name="description" rows="2" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all resize-none" placeholder="What is this workspace for?"></textarea>
+                </div>
+
+                <!-- Owner search -->
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Assign Owner</label>
+                    <div class="relative">
+                        <input type="text" id="admin-owner-search" autocomplete="off"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all"
+                            placeholder="Search by name or email...">
+                        <i class='bx bx-search-alt absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg'></i>
+                        <div id="admin-owner-results" class="hidden absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden max-h-48 overflow-y-auto"></div>
+                    </div>
+                    <input type="hidden" name="owner_id" id="admin-owner-id">
+                    <div id="admin-owner-selected" class="hidden mt-2 flex items-center gap-2 px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-xl">
+                        <img id="admin-owner-avatar" src="" class="w-6 h-6 rounded-full" alt="">
+                        <span id="admin-owner-name" class="text-sm font-bold text-indigo-800 flex-1"></span>
+                        <button type="button" onclick="clearOwner()" class="text-indigo-400 hover:text-indigo-700"><i class='bx bx-x'></i></button>
+                    </div>
+                    @error('owner_id') <p class="text-red-500 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="document.getElementById('create-workspace-modal').classList.add('hidden')"
+                        class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors">Create Workspace</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    const ownerSearch = document.getElementById('admin-owner-search');
+    const ownerResults = document.getElementById('admin-owner-results');
+    const ownerIdInput = document.getElementById('admin-owner-id');
+    const ownerSelected = document.getElementById('admin-owner-selected');
+    const ownerName = document.getElementById('admin-owner-name');
+    const ownerAvatar = document.getElementById('admin-owner-avatar');
+    let searchTimer;
+
+    ownerSearch.addEventListener('input', function() {
+        clearTimeout(searchTimer);
+        const q = this.value.trim();
+        if (q.length < 2) { ownerResults.classList.add('hidden'); return; }
+
+        searchTimer = setTimeout(async () => {
+            const res = await fetch(`{{ route('admin.users.search') }}?q=${encodeURIComponent(q)}`);
+            const users = await res.json();
+            ownerResults.innerHTML = '';
+
+            if (users.length === 0) {
+                ownerResults.innerHTML = '<div class="px-4 py-3 text-sm text-slate-400 font-medium">No users found.</div>';
+            } else {
+                users.forEach(user => {
+                    const initials = (user.first_name[0] + user.last_name[0]).toUpperCase();
+                    const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.first_name + '+' + user.last_name)}&background=e0e7ff&color=4f46e5&size=32`;
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-indigo-50 transition-colors';
+                    item.innerHTML = `<img src="${avatarUrl}" class="w-7 h-7 rounded-full"><div><div class="font-bold text-sm text-slate-900">${user.first_name} ${user.last_name}</div><div class="text-xs text-slate-400 font-medium">${user.email}</div></div>`;
+                    item.addEventListener('click', () => {
+                        ownerIdInput.value = user.id;
+                        ownerName.textContent = user.first_name + ' ' + user.last_name;
+                        ownerAvatar.src = avatarUrl;
+                        ownerSelected.classList.remove('hidden');
+                        ownerSearch.value = '';
+                        ownerResults.classList.add('hidden');
+                    });
+                    ownerResults.appendChild(item);
+                });
+            }
+            ownerResults.classList.remove('hidden');
+        }, 300);
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!ownerSearch.contains(e.target) && !ownerResults.contains(e.target)) {
+            ownerResults.classList.add('hidden');
+        }
+    });
+
+    function clearOwner() {
+        ownerIdInput.value = '';
+        ownerSelected.classList.add('hidden');
+    }
+    </script>
+@endsection
