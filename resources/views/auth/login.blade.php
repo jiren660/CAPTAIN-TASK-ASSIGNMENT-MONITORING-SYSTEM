@@ -6,17 +6,6 @@
     <h2 class="text-2xl font-bold text-slate-900 mb-2 text-center">Welcome back</h2>
     <p class="text-sm text-slate-500 mb-8 text-center font-medium">Please enter your details to sign in.</p>
 
-    @if(session('success'))
-        <div class="bg-emerald-50 text-emerald-600 p-4 rounded-xl mb-6 text-sm font-bold border border-emerald-100">
-            <i class='bx bx-check-circle mr-1'></i> {{ session('success') }}
-        </div>
-    @endif
-    
-    @if(session('error'))
-        <div class="bg-red-50 text-red-600 p-4 rounded-xl mb-6 text-sm font-bold border border-red-100">
-            <i class='bx bx-error-circle mr-1'></i> {{ session('error') }}
-        </div>
-    @endif
 
     <form method="POST" action="/login" class="space-y-5">
         @csrf

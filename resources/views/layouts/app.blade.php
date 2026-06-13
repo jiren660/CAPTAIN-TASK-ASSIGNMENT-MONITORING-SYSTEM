@@ -18,6 +18,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') | Captain</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
 </head>
 <body class="h-full antialiased font-sans text-slate-900 selection:bg-indigo-500 selection:text-white flex overflow-hidden">
     
@@ -67,6 +71,89 @@
 
     @include('components.workspace-setup-modal', ['allWorkspaces' => $allWorkspaces])
 
+    <!-- Logout Modal -->
+    <div x-data="{ open: false }"
+         x-on:open-logout-modal.window="open = true"
+         @keydown.escape.window="open = false"
+         class="relative z-[100]"
+         aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        
+        <!-- Backdrop -->
+        <div x-show="open" x-cloak
+             x-transition:enter="ease-out duration-300"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="ease-in duration-200"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
+
+        <!-- Modal Panel -->
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0"
+                 x-show="open" x-cloak>
+                 
+                <div x-show="open" x-cloak
+                     @click.away="open = false"
+                     x-transition:enter="ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200"
+                     x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm pointer-events-auto">
+                    
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                <i class='bx bx-log-out text-xl text-red-600'></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                                <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Sign Out</h3>
+                                <div class="mt-2">
+                                    <p class="text-sm font-medium text-slate-500">Are you sure you want to sign out of your account?</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <form method="POST" action="{{ route('logout') }}" class="w-full sm:w-auto sm:ml-3">
+                            @csrf
+                            <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors">Sign Out</button>
+                        </form>
+                        <button type="button" @click="open = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Global Snackbar -->
+    <div x-data="{ 
+            show: {{ session()->has('success') || session()->has('error') ? 'true' : 'false' }}, 
+            message: '{{ addslashes(session('success') ?? session('error') ?? '') }}', 
+            type: '{{ session()->has('error') ? 'error' : 'success' }}' 
+         }" 
+         x-init="if(show) setTimeout(() => show = false, 4000)"
+         x-on:notify.window="message = $event.detail.message; type = $event.detail.type; show = true; setTimeout(() => show = false, 4000)"
+         class="fixed bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-none">
+        
+        <div x-show="show" x-cloak
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-8 scale-95"
+             class="pointer-events-auto px-5 py-3.5 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border flex items-center gap-3 font-bold text-sm max-w-sm"
+             :class="{'bg-emerald-50 border-emerald-200 text-emerald-700': type === 'success', 'bg-red-50 border-red-200 text-red-700': type === 'error'}">
+            
+            <i class='bx text-2xl' :class="{'bx-check-circle': type === 'success', 'bx-error-circle': type === 'error'}"></i>
+            <span x-text="message" class="flex-1"></span>
+            <button @click="show = false" class="ml-2 focus:outline-none">
+                <i class='bx bx-x text-xl opacity-50 hover:opacity-100 transition-opacity'></i>
+            </button>
+        </div>
+    </div>
     <style>
         .page-transition {
             transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out;
@@ -83,7 +170,17 @@
             const updateSidebarActiveState = (url) => {
                 document.querySelectorAll('[data-nav-link]').forEach(link => {
                     const href = link.getAttribute('href');
-                    if (href === url || (url.startsWith(href) && href !== 'http://127.0.0.1:8000/' && href !== '/')) {
+                    const activeMatch = link.getAttribute('data-active-match');
+                    
+                    let isActive = false;
+                    if (activeMatch) {
+                        const matches = activeMatch.split(',');
+                        isActive = matches.some(m => url.includes(m.trim()));
+                    } else {
+                        isActive = href === url || (url.startsWith(href) && href !== 'http://127.0.0.1:8000/' && href !== '/');
+                    }
+
+                    if (isActive) {
                         link.classList.remove('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900');
                         link.classList.add('bg-indigo-50', 'text-indigo-700');
                         const icon = link.querySelector('i');

@@ -1,13 +1,28 @@
-<div id="workspace-setup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
-            <h3 class="font-extrabold text-lg text-slate-800">Add Workspace</h3>
-            <button onclick="document.getElementById('workspace-setup-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 transition-colors">
-                <i class='bx bx-x text-2xl'></i>
-            </button>
-        </div>
-        
-        <div class="p-6 overflow-y-auto">
+<div x-data="{ open: false }"
+     x-on:open-workspace-setup-modal.window="open = true"
+     @keydown.escape.window="open = false"
+     class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0" x-show="open" x-cloak>
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-2xl pointer-events-auto flex flex-col max-h-[90vh]">
+                
+                <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
+                    <h3 class="font-extrabold text-lg text-slate-800">Add Workspace</h3>
+                    <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class='bx bx-x text-2xl'></i>
+                    </button>
+                </div>
+                
+                <div class="p-6 overflow-y-auto">
             <!-- Tab switcher -->
             <div class="flex bg-white border border-slate-200 rounded-2xl p-1 shadow-sm mb-6 shrink-0">
                 <button id="modal-tab-create" onclick="switchModalTab('create')"
@@ -57,7 +72,7 @@
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
-                        <button type="button" onclick="document.getElementById('workspace-setup-modal').classList.add('hidden')"
+                        <button type="button" @click="open = false"
                             class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
                         <button type="submit"
                             class="flex items-center justify-center py-2.5 px-5 rounded-xl font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-sm transition-colors">
@@ -117,7 +132,7 @@
                             placeholder="Optional: Why do you want to join? (leave blank if none)"></textarea>
                         
                         <div class="flex justify-end gap-3 mt-3">
-                            <button type="button" onclick="document.getElementById('workspace-setup-modal').classList.add('hidden')"
+                            <button type="button" @click="open = false"
                                 class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
                             <button type="submit" id="modal-request-btn" disabled
                                 class="px-5 py-2.5 flex items-center justify-center rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
@@ -126,6 +141,8 @@
                         </div>
                     </form>
                 </div>
+            </div>
+        </div>
             </div>
         </div>
     </div>

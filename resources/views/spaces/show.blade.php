@@ -6,8 +6,8 @@
 @section('content')
     <div class="mb-6 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
         <div>
-            <div class="flex items-center gap-3 mb-2">
-                <a href="{{ route('spaces.index') }}" data-nav-link class="text-slate-400 hover:text-slate-600 transition-colors">
+            <div class="flex items-center gap-4 mb-2">
+                <a href="{{ route('spaces.index') }}" data-nav-link class="w-10 h-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors shadow-sm shrink-0">
                     <i class='bx bx-arrow-back text-xl'></i>
                 </a>
                 <h2 class="text-2xl font-black text-slate-800">{{ $space->name }}</h2>
@@ -19,38 +19,28 @@
         @php
             $isOwner = $workspace->pivot->workspace_role === 'owner';
             $isSpaceAdmin = $space->admins->where('id', auth()->id())->isNotEmpty();
-            $canManage = $isOwner || $isSpaceAdmin;
+            $canManage = $isOwner || ($isSpaceAdmin && $workspace->allow_space_admin_add_members);
         @endphp
 
         @if($canManage)
-        <button type="button" onclick="document.getElementById('add-member-modal').classList.remove('hidden')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-colors shadow-sm flex items-center gap-2 w-full md:w-auto justify-center">
+        <button type="button" @click="$dispatch('open-add-member-modal')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-colors shadow-sm flex items-center gap-2 w-full md:w-auto justify-center">
             <i class='bx bx-user-plus'></i> Add Member
         </button>
         @endif
     </div>
 
-    @if(session('success'))
-        <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold flex items-center gap-3">
-            <i class='bx bx-check-circle text-xl'></i> {{ session('success') }}
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-bold flex items-center gap-3">
-            <i class='bx bx-error-circle text-xl'></i> {{ session('error') }}
-        </div>
-    @endif
 
-    <div class="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+    <div class="bg-white border border-slate-200 rounded-3xl shadow-sm">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center rounded-t-[23px]">
             <h3 class="font-extrabold text-slate-800">Space Members</h3>
         </div>
         
         @if($space->members->isEmpty())
-            <div class="p-8 text-center text-slate-500 font-medium">No members in this space yet.</div>
+            <div class="p-8 text-center text-slate-500 font-medium rounded-b-[23px]">No members in this space yet.</div>
         @else
             <div class="divide-y divide-slate-100">
                 @foreach($space->members as $member)
-                    <div class="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                    <div class="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors last:rounded-b-[23px]">
                         <div class="flex items-center gap-4">
                             <div class="w-10 h-10 rounded-full bg-slate-200 overflow-hidden shrink-0">
                                 <img src="https://ui-avatars.com/api/?name={{ urlencode($member->first_name . ' ' . $member->last_name) }}&background=e0e7ff&color=4f46e5" alt="">
@@ -74,7 +64,7 @@
                                         <i class='bx bx-dots-vertical-rounded text-lg'></i>
                                     </button>
                                     
-                                    <div x-show="open" x-cloak class="absolute right-0 top-full mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-10 overflow-hidden py-1">
+                                    <div x-show="open" x-cloak class="absolute right-0 top-full mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden py-1">
                                         <form method="POST" action="{{ route('spaces.members.role', [$space, $member]) }}" class="block">
                                             @csrf
                                             <input type="hidden" name="role" value="{{ $member->pivot->role === 'space_admin' ? 'member' : 'space_admin' }}">
@@ -83,13 +73,9 @@
                                                 {{ $member->pivot->role === 'space_admin' ? 'Demote to Member' : 'Make Space Admin' }}
                                             </button>
                                         </form>
-                                        <form method="POST" action="{{ route('spaces.members.remove', [$space, $member]) }}" class="block border-t border-slate-100 mt-1 pt-1">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="w-full text-left px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2">
-                                                <i class='bx bx-user-minus'></i> Remove from Space
-                                            </button>
-                                        </form>
+                                        <button type="button" @click="$dispatch('open-remove-member-modal', { url: '{{ route('spaces.members.remove', [$space, $member]) }}', name: '{{ addslashes($member->first_name . ' ' . $member->last_name) }}' })" class="w-full text-left px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2 border-t border-slate-100 mt-1 pt-1">
+                                            <i class='bx bx-user-minus'></i> Remove from Space
+                                        </button>
                                     </div>
                                 </div>
                             @endif
@@ -102,44 +88,105 @@
 
     <!-- Add Member Modal -->
     @if($canManage)
-    <div id="add-member-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
-            <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                <h3 class="font-extrabold text-lg text-slate-800">Add Member to Space</h3>
-                <button type="button" onclick="document.getElementById('add-member-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 transition-colors">
-                    <i class='bx bx-x text-2xl'></i>
-                </button>
+    <div x-data="{ open: false }"
+         x-on:open-add-member-modal.window="open = true"
+         @keydown.escape.window="open = false"
+         class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        
+        <div x-show="open" x-cloak
+             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0" x-show="open" x-cloak>
+                <div x-show="open" x-cloak @click.away="open = false"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg pointer-events-auto flex flex-col">
+                    
+                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                        <h3 class="font-extrabold text-lg text-slate-800">Add Member to Space</h3>
+                        <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                            <i class='bx bx-x text-2xl'></i>
+                        </button>
+                    </div>
+                    
+                    <form method="POST" action="{{ route('spaces.members.add', $space) }}" class="p-6 space-y-5">
+                        @csrf
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">Select User</label>
+                            <select name="user_id" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all">
+                                <option value="">-- Choose a workspace member --</option>
+                                @foreach($availableMembers as $avUser)
+                                    <option value="{{ $avUser->id }}">{{ $avUser->first_name }} {{ $avUser->last_name }} ({{ $avUser->email }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">Space Role</label>
+                            <select name="role" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all">
+                                <option value="member">Member</option>
+                                <option value="space_admin">Space Admin</option>
+                            </select>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-2">
+                            <button type="button" @click="open = false"
+                                class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                            <button type="submit"
+                                class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
+                                Add Member
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            
-            <form method="POST" action="{{ route('spaces.members.add', $space) }}" class="p-6 space-y-5">
-                @csrf
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Select User</label>
-                    <select name="user_id" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all">
-                        <option value="">-- Choose a workspace member --</option>
-                        @foreach($availableMembers as $avUser)
-                            <option value="{{ $avUser->id }}">{{ $avUser->first_name }} {{ $avUser->last_name }} ({{ $avUser->email }})</option>
-                        @endforeach
-                    </select>
-                </div>
+        </div>
+    </div>
 
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Space Role</label>
-                    <select name="role" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all">
-                        <option value="member">Member</option>
-                        <option value="space_admin">Space Admin</option>
-                    </select>
-                </div>
+    <!-- Remove Member Modal -->
+    <div x-data="{ open: false, url: '', name: '' }"
+         x-on:open-remove-member-modal.window="open = true; url = $event.detail.url; name = $event.detail.name"
+         @keydown.escape.window="open = false"
+         class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        
+        <div x-show="open" x-cloak
+             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
 
-                <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" onclick="document.getElementById('add-member-modal').classList.add('hidden')"
-                        class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
-                    <button type="submit"
-                        class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
-                        Add Member
-                    </button>
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0" x-show="open" x-cloak>
+                <div x-show="open" x-cloak @click.away="open = false"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm pointer-events-auto">
+                    
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                <i class='bx bx-user-minus text-xl text-red-600'></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                                <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Remove from Space</h3>
+                                <div class="mt-2">
+                                    <p class="text-sm font-medium text-slate-500">Are you sure you want to remove <span class="font-bold text-slate-700" x-text="name"></span> from this space?</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <form method="POST" :action="url" class="w-full sm:w-auto sm:ml-3">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors">Remove</button>
+                        </form>
+                        <button type="button" @click="open = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                    </div>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
     @endif

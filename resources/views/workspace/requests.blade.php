@@ -6,20 +6,20 @@
 @section('content')
     <div class="max-w-3xl mx-auto">
         <div class="mb-6 flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-black text-slate-800">Pending Requests</h2>
-                <p class="text-slate-500 font-bold text-sm mt-1">Review who wants to join <span class="text-indigo-600">{{ $workspace->name }}</span>.</p>
+            <div class="flex items-center gap-4">
+                <a href="{{ route('workspace.members', $workspace) }}" data-nav-link class="w-10 h-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors shadow-sm shrink-0">
+                    <i class='bx bx-arrow-back text-xl'></i>
+                </a>
+                <div>
+                    <h2 class="text-2xl font-black text-slate-800">Pending Requests</h2>
+                    <p class="text-slate-500 font-bold text-sm mt-1">Review who wants to join <span class="text-indigo-600">{{ $workspace->name }}</span>.</p>
+                </div>
             </div>
             <span class="bg-amber-100 text-amber-700 font-black text-sm px-4 py-2 rounded-xl border border-amber-200">
                 {{ $requests->count() }} Pending
             </span>
         </div>
 
-        @if(session('success'))
-            <div class="mb-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold flex items-center gap-3">
-                <i class='bx bx-check-circle text-xl'></i> {{ session('success') }}
-            </div>
-        @endif
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             @forelse($requests as $req)

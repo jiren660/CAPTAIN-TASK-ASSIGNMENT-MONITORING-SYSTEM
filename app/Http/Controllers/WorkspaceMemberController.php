@@ -8,6 +8,24 @@ use Illuminate\Http\Request;
 
 class WorkspaceMemberController extends Controller
 {
+    /** Show workspace members and team settings */
+    public function index(Workspace $workspace)
+    {
+        $role = $workspace->getUserRole(auth()->user());
+        
+        $members = $workspace->users()->with(['spaces' => function ($query) use ($workspace) {
+            $query->where('workspace_id', $workspace->id);
+        }])->orderBy('first_name')->get();
+
+        $spaces = $workspace->spaces()->with(['members' => function ($q) {
+            $q->orderBy('first_name');
+        }])->get();
+        
+        $pendingRequests = $role === 'owner' ? $workspace->joinRequests()->where('status', 'pending')->count() : 0;
+
+        return view('workspace.members', compact('workspace', 'members', 'spaces', 'role', 'pendingRequests'));
+    }
+
     /** Show pending join requests for a workspace (owner only) */
     public function requests(Workspace $workspace)
     {
@@ -69,6 +87,87 @@ class WorkspaceMemberController extends Controller
         ]);
 
         return back()->with('success', 'Member role updated.');
+    }
+
+    /** Remove a member from the workspace */
+    public function removeMember(Request $request, Workspace $workspace, \App\Models\User $user)
+    {
+        $this->authorizeOwner($workspace);
+
+        if ($user->id === auth()->id()) {
+            return back()->with('error', 'You cannot remove yourself from the workspace.');
+        }
+
+        if (!$workspace->hasUser($user)) {
+            abort(404);
+        }
+
+        // Remove from all spaces in this workspace first
+        $spaceIds = $workspace->spaces()->pluck('id');
+        $user->spaces()->detach($spaceIds);
+
+        // Remove from workspace
+        $workspace->users()->detach($user->id);
+
+        return back()->with('success', 'Member removed from workspace successfully.');
+    }
+
+    /** Update workspace settings */
+    public function updateSettings(Request $request, Workspace $workspace)
+    {
+        $this->authorizeOwner($workspace);
+
+        $request->validate([
+            'allow_space_admin_add_members' => 'boolean',
+        ]);
+
+        $workspace->update([
+            'allow_space_admin_add_members' => $request->has('allow_space_admin_add_members'),
+        ]);
+
+        return back()->with('success', 'Workspace settings updated.');
+    }
+
+    /** Transfer a member to a different space (drag-and-drop) */
+    public function transferSpace(Request $request, Workspace $workspace, \App\Models\User $user)
+    {
+        $this->authorizeOwner($workspace);
+
+        $request->validate([
+            'space_id' => 'nullable',
+            'role'     => 'required|in:space_admin,member,guest,unassigned',
+        ]);
+
+        // Remove from all spaces in this workspace first
+        $spaceIds = $workspace->spaces()->pluck('id');
+        $user->spaces()->detach($spaceIds);
+
+        // Attach to new space only if a valid space_id was supplied
+        $spaceId = $request->space_id;
+        $workspaceUser = $workspace->users()->where('user_id', $user->id)->first();
+
+        if ($spaceId && $spaceId !== 'null') {
+            $space = $workspace->spaces()->find((int) $spaceId);
+            if (!$space) {
+                return response()->json(['message' => 'Space not found in this workspace.'], 404);
+            }
+            $space->members()->attach($user->id, ['role' => $request->role]);
+
+            // If the user was a guest, upgrade them to a member since they now have space access
+            if ($workspaceUser && $workspaceUser->pivot->workspace_role === 'guest') {
+                $workspace->users()->updateExistingPivot($user->id, ['workspace_role' => 'member']);
+            }
+        } else {
+            // Dragged to Unassigned or Guest pool
+            if ($request->role === 'guest' || $request->role === 'unassigned') {
+                $newWorkspaceRole = $request->role === 'guest' ? 'guest' : 'member';
+                if ($workspaceUser && $workspaceUser->pivot->workspace_role !== 'owner' && $workspaceUser->pivot->workspace_role !== $newWorkspaceRole) {
+                    $workspace->users()->updateExistingPivot($user->id, ['workspace_role' => $newWorkspaceRole]);
+                }
+            }
+        }
+
+        return response()->json(['success' => true]);
     }
 
     private function authorizeOwner(Workspace $workspace): void

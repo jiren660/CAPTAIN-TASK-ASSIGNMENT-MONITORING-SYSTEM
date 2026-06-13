@@ -42,6 +42,8 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
 
     // Workspace member management (owner only)
     Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
+        Route::get('/members', [\App\Http\Controllers\WorkspaceMemberController::class, 'index'])
+             ->name('members');
         Route::get('/requests', [\App\Http\Controllers\WorkspaceMemberController::class, 'requests'])
              ->name('requests');
         Route::post('/requests/{joinRequest}/accept', [\App\Http\Controllers\WorkspaceMemberController::class, 'accept'])
@@ -52,6 +54,12 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
              ->name('regenerateCode');
         Route::post('/members/role', [\App\Http\Controllers\WorkspaceMemberController::class, 'updateRole'])
              ->name('members.updateRole');
+        Route::delete('/members/{user}', [\App\Http\Controllers\WorkspaceMemberController::class, 'removeMember'])
+             ->name('members.remove');
+        Route::post('/settings', [\App\Http\Controllers\WorkspaceMemberController::class, 'updateSettings'])
+             ->name('settings.update');
+        Route::post('/members/{user}/transfer-space', [\App\Http\Controllers\WorkspaceMemberController::class, 'transferSpace'])
+             ->name('members.transferSpace');
     });
 
     // Space Management

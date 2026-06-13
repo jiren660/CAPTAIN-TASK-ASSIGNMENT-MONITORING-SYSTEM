@@ -3,10 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Str;
+use App\Models\Traits\HasHashid;
 
 class Workspace extends Model
 {
+    use HasFactory, HasHashid;
+
     protected $fillable = [
         'name', 'slug', 'description', 'type',
         'join_code', 'allow_space_admin_add_members', 'created_by',

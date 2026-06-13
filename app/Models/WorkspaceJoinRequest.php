@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Traits\HasHashid;
 
 class WorkspaceJoinRequest extends Model
 {
+    use HasHashid;
+
     protected $fillable = ['workspace_id', 'user_id', 'status', 'message'];
 
     public function workspace()

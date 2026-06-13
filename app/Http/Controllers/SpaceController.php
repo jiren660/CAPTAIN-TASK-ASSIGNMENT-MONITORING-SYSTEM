@@ -72,6 +72,10 @@ class SpaceController extends Controller
         }
 
         if ($workspace->pivot->workspace_role !== 'owner') {
+            if (!$workspace->allow_space_admin_add_members) {
+                abort(403, 'Space Admins are currently not allowed to manage members in this workspace.');
+            }
+
             $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
             if (!$isSpaceAdmin) {
                 abort(403, 'You do not have permission to add members to this space.');
@@ -104,6 +108,10 @@ class SpaceController extends Controller
         }
 
         if ($workspace->pivot->workspace_role !== 'owner') {
+            if (!$workspace->allow_space_admin_add_members) {
+                abort(403, 'Space Admins are currently not allowed to manage members in this workspace.');
+            }
+
             $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
             if (!$isSpaceAdmin) {
                 abort(403, 'You do not have permission to manage members in this space.');
@@ -130,6 +138,10 @@ class SpaceController extends Controller
         }
 
         if ($workspace->pivot->workspace_role !== 'owner') {
+            if (!$workspace->allow_space_admin_add_members) {
+                abort(403, 'Space Admins are currently not allowed to manage members in this workspace.');
+            }
+
             $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
             if (!$isSpaceAdmin) {
                 abort(403, 'You do not have permission to remove members from this space.');

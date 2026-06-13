@@ -76,7 +76,7 @@
 
         <button type="submit" id="submit-btn" class="w-full flex items-center justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors mt-6">
             <span id="btn-text">Get started</span>
-            <i class='bx bx-loader-alt animate-spin hidden ml-2 text-lg' id="btn-spinner"></i>
+            <span id="btn-spinner" class="hidden ml-2 flex items-center justify-center"><i class='bx bx-loader-alt animate-spin text-lg'></i></span>
         </button>
     </form>
 

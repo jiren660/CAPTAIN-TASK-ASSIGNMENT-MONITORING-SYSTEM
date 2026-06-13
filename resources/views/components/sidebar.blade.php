@@ -34,7 +34,7 @@
                             @endforeach
                         </div>
                         <div class="border-t border-slate-100 p-1">
-                            <button type="button" onclick="document.getElementById('workspace-setup-modal').classList.remove('hidden'); document.getElementById('workspace-dropdown-menu').classList.add('hidden');" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
+                            <button type="button" @click="$dispatch('open-workspace-setup-modal'); document.getElementById('workspace-dropdown-menu').classList.add('hidden');" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
                                 <i class='bx bx-plus-circle text-lg'></i> Join / Create
                             </button>
                         </div>
@@ -83,8 +83,8 @@
                     Timesheets
                 </a>
 
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-group text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
+                <a href="{{ route('workspace.members', $activeWorkspace) }}" data-nav-link data-active-match="/members,/requests" class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl {{ request()->routeIs('workspace.members') || request()->routeIs('workspace.requests') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                    <i class='bx bx-group text-xl mr-3 {{ request()->routeIs('workspace.members') || request()->routeIs('workspace.requests') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-500' }}'></i>
                     Team
                 </a>
             </nav>
@@ -99,12 +99,9 @@
         </div>
         
         <div class="p-4 border-t border-slate-200 shrink-0">
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-slate-200 rounded-xl shadow-sm text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 focus:outline-none transition-colors">
-                    <i class='bx bx-log-out text-lg'></i> Sign out
-                </button>
-            </form>
+            <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-logout-modal'))" class="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-slate-200 rounded-xl shadow-sm text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 focus:outline-none transition-colors">
+                <i class='bx bx-log-out text-lg'></i> Sign out
+            </button>
         </div>
     </div>
 </div>

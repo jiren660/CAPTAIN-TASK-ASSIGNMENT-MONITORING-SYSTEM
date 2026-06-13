@@ -14,8 +14,8 @@
     <header class="w-full px-8 py-5 flex justify-between items-center relative">
         @if($hasWorkspaces)
         <div class="absolute left-8 top-1/2 -translate-y-1/2">
-            <a href="/dashboard" class="flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
-                <i class='bx bx-arrow-back text-lg'></i> Dashboard
+            <a href="/dashboard" class="w-10 h-10 rounded-full flex items-center justify-center bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 transition-colors shadow-sm shrink-0" title="Back to Dashboard">
+                <i class='bx bx-arrow-back text-xl'></i>
             </a>
         </div>
         @endif
@@ -52,16 +52,6 @@
                 <p class="text-slate-500 mt-2 font-medium text-base">Let's get you set up. Create a new workspace or join an existing one.</p>
             </div>
 
-            @if(session('success'))
-                <div class="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold flex items-center gap-3">
-                    <i class='bx bx-check-circle text-xl'></i> {{ session('success') }}
-                </div>
-            @endif
-            @if(session('error'))
-                <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-bold flex items-center gap-3">
-                    <i class='bx bx-error-circle text-xl'></i> {{ session('error') }}
-                </div>
-            @endif
 
             <!-- Tab switcher -->
             <div class="flex bg-white border border-slate-200 rounded-2xl p-1 shadow-sm mb-6">
@@ -287,6 +277,34 @@ function clearSelectedWorkspace() {
     document.getElementById('request-btn').disabled = true;
 }
 </script>
+
+    <!-- Global Snackbar -->
+    <div x-data="{ 
+            show: {{ session()->has('success') || session()->has('error') ? 'true' : 'false' }}, 
+            message: '{{ addslashes(session('success') ?? session('error') ?? '') }}', 
+            type: '{{ session()->has('error') ? 'error' : 'success' }}' 
+         }" 
+         x-init="if(show) setTimeout(() => show = false, 4000)"
+         x-on:notify.window="message = $event.detail.message; type = $event.detail.type; show = true; setTimeout(() => show = false, 4000)"
+         class="fixed bottom-6 right-6 z-[200] flex flex-col gap-2 pointer-events-none">
+        
+        <div x-show="show" x-cloak
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-8 scale-95"
+             class="pointer-events-auto px-5 py-3.5 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border flex items-center gap-3 font-bold text-sm max-w-sm"
+             :class="{'bg-emerald-50 border-emerald-200 text-emerald-700': type === 'success', 'bg-red-50 border-red-200 text-red-700': type === 'error'}">
+            
+            <i class='bx text-2xl' :class="{'bx-check-circle': type === 'success', 'bx-error-circle': type === 'error'}"></i>
+            <span x-text="message" class="flex-1"></span>
+            <button @click="show = false" class="ml-2 focus:outline-none">
+                <i class='bx bx-x text-xl opacity-50 hover:opacity-100 transition-opacity'></i>
+            </button>
+        </div>
+    </div>
 
 </body>
 </html>

@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Traits\HasHashid;
 
 class Space extends Model
 {
+    use HasHashid;
+
     public $timestamps = false;
 
     protected $fillable = ['workspace_id', 'name', 'description', 'created_by'];
