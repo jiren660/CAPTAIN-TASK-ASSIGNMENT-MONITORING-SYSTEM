@@ -58,7 +58,12 @@ class SpaceController extends Controller
         
         $space->load('members', 'creator');
 
-        $availableMembers = $workspace->users()->whereNotIn('users.id', $space->members->pluck('id'))->get();
+        $availableMembers = $workspace->users()
+            ->wherePivot('workspace_role', '!=', 'owner')
+            ->whereDoesntHave('spaces', function ($q) use ($workspace) {
+                $q->where('workspace_id', $workspace->id);
+            })
+            ->get();
 
         return view('spaces.show', compact('workspace', 'space', 'availableMembers'));
     }
@@ -118,6 +123,10 @@ class SpaceController extends Controller
             }
         }
 
+        if ($user->id === auth()->id()) {
+            abort(403, 'You cannot modify your own space role.');
+        }
+
         $request->validate([
             'role' => 'required|in:member,space_admin'
         ]);
@@ -146,6 +155,10 @@ class SpaceController extends Controller
             if (!$isSpaceAdmin) {
                 abort(403, 'You do not have permission to remove members from this space.');
             }
+        }
+
+        if ($user->id === auth()->id() && $workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'You cannot remove yourself from the space.');
         }
 
         $space->members()->detach($user->id);

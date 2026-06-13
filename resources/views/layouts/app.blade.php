@@ -53,7 +53,19 @@
                     <div class="relative flex items-center gap-3 border-l border-slate-200 pl-4 ml-2">
                         <div class="flex flex-col items-end hidden sm:flex">
                             <span class="text-sm font-bold text-slate-700">{{ $user->first_name }} {{ $user->last_name }}</span>
-                            <span class="text-xs font-bold text-slate-500 capitalize">{{ $activeWorkspace ? $activeWorkspace->getUserRole($user) : 'User' }}</span>
+                            @php
+                                $displayRole = 'User';
+                                if ($activeWorkspace) {
+                                    $baseRole = $activeWorkspace->getUserRole($user);
+                                    if ($baseRole === 'member') {
+                                        $isSpaceAdmin = $user->spaces()->where('workspace_id', $activeWorkspace->id)->wherePivot('role', 'space_admin')->exists();
+                                        $displayRole = $isSpaceAdmin ? 'Space Admin' : 'Member';
+                                    } else {
+                                        $displayRole = $baseRole;
+                                    }
+                                }
+                            @endphp
+                            <span class="text-xs font-bold text-slate-500 capitalize">{{ $displayRole }}</span>
                         </div>
                         <button class="flex text-sm border-2 border-transparent rounded-full focus:outline-none focus:border-slate-300 transition">
                             <img class="h-8 w-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode($user->first_name . '+' . $user->last_name) }}&background=e0e7ff&color=4f46e5" alt="">
