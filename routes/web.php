@@ -76,6 +76,9 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::resource('tasks', \App\Http\Controllers\TaskController::class);
     Route::patch('/tasks/{task}/status', [\App\Http\Controllers\TaskController::class, 'updateStatus'])->name('tasks.status');
     Route::post('/tasks/{task}/comments', [\App\Http\Controllers\TaskController::class, 'storeComment'])->name('tasks.comments.store');
+
+    // Project Management
+    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store']);
 });
 
 // ── System Admin ──────────────────────────────────────────────────────────────
