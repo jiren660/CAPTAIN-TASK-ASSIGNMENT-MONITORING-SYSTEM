@@ -81,7 +81,7 @@ class TaskController extends Controller
         $inProgressCount= (clone $allTasks)->where('status', 'In Progress')->count();
         $overdueCount   = (clone $allTasks)->where('due_date', '<', now())->where('status', '!=', 'Done')->count();
 
-        $members = $workspace->users()->get();
+        $members = $this->getAssignableMembers($workspace, $user);
 
         return view('tasks.index', compact(
             'tasks', 'spaces', 'workspace', 'members',
@@ -97,7 +97,7 @@ class TaskController extends Controller
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
-        $members     = $workspace->users()->get();
+        $members     = $this->getAssignableMembers($workspace, Auth::user());
         $selectedProjectId = $request->get('project_id');
 
         return view('tasks.create', compact('spaces', 'members', 'selectedProjectId', 'workspace'));
@@ -141,7 +141,7 @@ class TaskController extends Controller
     {
         $task->load(['project.space', 'creator', 'assignees', 'subtasks.assignees', 'comments.user', 'tags']);
         $workspaceId = session('active_workspace_id');
-        $members     = Workspace::findOrFail($workspaceId)->users()->get();
+        $members     = $this->getAssignableMembers(Workspace::findOrFail($workspaceId), Auth::user());
 
         return view('tasks.show', compact('task', 'members'));
     }
@@ -154,7 +154,7 @@ class TaskController extends Controller
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
-        $members     = $workspace->users()->get();
+        $members     = $this->getAssignableMembers($workspace, Auth::user());
         $task->load(['assignees', 'project']);
 
         return view('tasks.edit', compact('task', 'spaces', 'members'));
@@ -219,5 +219,22 @@ class TaskController extends Controller
         $title = $task->title;
         $task->delete();
         return redirect()->route('tasks.index')->with('success', '"' . $title . '" deleted.');
+    }
+
+    /**
+     * Get valid assignees based on user role.
+     */
+    private function getAssignableMembers(Workspace $workspace, User $user)
+    {
+        if ($user->is_system_admin || $workspace->getUserRole($user) === 'owner') {
+            return $workspace->users()->get();
+        }
+
+        // Space admins and regular members can only assign users who share a space with them
+        $userSpaceIds = $user->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id');
+        
+        return User::whereHas('spaces', function($q) use ($userSpaceIds) {
+            $q->whereIn('spaces.id', $userSpaceIds);
+        })->get();
     }
 }

@@ -98,12 +98,11 @@
              x-transition:leave="ease-in duration-200"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
+             class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
 
         <!-- Modal Panel -->
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
-            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0"
-                 x-show="open" x-cloak>
+        <div x-show="open" x-cloak class="fixed inset-0 z-10 w-screen overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
                  
                 <div x-show="open" x-cloak
                      @click.away="open = false"
@@ -113,7 +112,7 @@
                      x-transition:leave="ease-in duration-200"
                      x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                      x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm pointer-events-auto">
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
                     
                     <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
                         <div class="sm:flex sm:items-start">

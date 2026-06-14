@@ -13,12 +13,12 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasHashid;
 
     protected $fillable = [
-        'first_name', 'last_name', 'email', 'password_hash',
+        'first_name', 'last_name', 'email', 'password',
         'status', 'verification_token', 'email_verified_at', 'is_system_admin',
     ];
 
     protected $hidden = [
-        'password_hash',
+        'password',
         'remember_token',
     ];
 
@@ -26,14 +26,9 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password_hash'     => 'hashed',
+            'password'          => 'hashed',
             'is_system_admin'   => 'boolean',
         ];
-    }
-
-    public function getAuthPassword()
-    {
-        return $this->password_hash;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

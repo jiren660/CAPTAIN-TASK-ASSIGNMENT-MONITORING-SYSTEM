@@ -87,7 +87,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->dateTime('start_time');
             $table->dateTime('end_time')->nullable();
-            $table->integer('duration_minutes')->unsigned()->virtualAs('TIMESTAMPDIFF(MINUTE, start_time, IFNULL(end_time, CURRENT_TIMESTAMP))');
+            $table->integer('duration_minutes')->unsigned()->nullable();
             $table->timestamp('created_at')->useCurrent();
         });
 
