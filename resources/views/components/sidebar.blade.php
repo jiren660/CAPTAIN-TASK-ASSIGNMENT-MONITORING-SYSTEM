@@ -67,10 +67,9 @@
                     Dashboard
                 </a>
 
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-task text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
+                <a href="{{ route('tasks.index') }}" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl {{ request()->is('tasks*') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                    <i class='bx bx-task text-xl mr-3 {{ request()->is('tasks*') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-500' }}'></i>
                     My Tasks
-                    <span class="ml-auto bg-slate-100 text-slate-600 py-0.5 px-2 rounded-full text-[10px] group-hover:bg-slate-200">4</span>
                 </a>
 
                 <a href="{{ route('spaces.index') }}" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl {{ request()->is('spaces*') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">

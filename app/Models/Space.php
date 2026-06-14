@@ -37,4 +37,9 @@ class Space extends Model
                     ->wherePivot('role', 'space_admin')
                     ->withPivot('role', 'added_at');
     }
+
+    public function projects()
+    {
+        return $this->hasMany(\App\Models\Project::class);
+    }
 }

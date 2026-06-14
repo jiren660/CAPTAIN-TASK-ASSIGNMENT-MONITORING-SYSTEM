@@ -71,6 +71,11 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
         Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
         Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
     });
+
+    // Task Management
+    Route::resource('tasks', \App\Http\Controllers\TaskController::class);
+    Route::patch('/tasks/{task}/status', [\App\Http\Controllers\TaskController::class, 'updateStatus'])->name('tasks.status');
+    Route::post('/tasks/{task}/comments', [\App\Http\Controllers\TaskController::class, 'storeComment'])->name('tasks.comments.store');
 });
 
 // ── System Admin ──────────────────────────────────────────────────────────────
@@ -86,4 +91,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/users/search', [\App\Http\Controllers\Admin\UserController::class, 'search'])
          ->name('users.search');
+
+    Route::get('/tasks', [\App\Http\Controllers\Admin\TaskOverviewController::class, 'index'])
+         ->name('tasks.index');
 });
