@@ -26,6 +26,22 @@ class EnsureUserHasWorkspace
             return redirect()->route('workspace.setup');
         }
 
+        // Ensure active_workspace_id is set in session and valid for the user
+        if (!session()->has('active_workspace_id')) {
+            $workspace = $user->workspaces()->first();
+            if ($workspace) {
+                session(['active_workspace_id' => $workspace->id]);
+            }
+        } else {
+            $activeWorkspaceId = session('active_workspace_id');
+            if (!$user->workspaces()->where('workspaces.id', $activeWorkspaceId)->exists()) {
+                $workspace = $user->workspaces()->first();
+                if ($workspace) {
+                    session(['active_workspace_id' => $workspace->id]);
+                }
+            }
+        }
+
         return $next($request);
     }
 }

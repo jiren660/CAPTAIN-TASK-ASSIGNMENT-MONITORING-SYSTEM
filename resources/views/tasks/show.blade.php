@@ -66,16 +66,57 @@
         <a href="{{ route('tasks.index') }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
             <i class='bx bx-arrow-back text-lg'></i> Back to Tasks
         </a>
-        <div class="flex items-center gap-2">
+        <div x-data="{ confirmDeleteOpen: false }" class="flex items-center gap-2">
             <a href="{{ route('tasks.edit', $task) }}" class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition-colors">
                 <i class='bx bx-edit'></i> Edit
             </a>
-            <form method="POST" action="{{ route('tasks.destroy', $task) }}" onsubmit="return confirm('Delete this task permanently?')">
-                @csrf @method('DELETE')
-                <button type="submit" class="flex items-center gap-2 px-4 py-2 border border-red-200 rounded-xl text-sm font-bold text-red-600 bg-white hover:bg-red-50 shadow-sm transition-colors">
-                    <i class='bx bx-trash'></i> Delete
-                </button>
-            </form>
+            
+            <button type="button" @click="confirmDeleteOpen = true" class="flex items-center gap-2 px-4 py-2 border border-red-200 rounded-xl text-sm font-bold text-red-600 bg-white hover:bg-red-50 shadow-sm transition-colors cursor-pointer">
+                <i class='bx bx-trash'></i> Delete
+            </button>
+
+            {{-- Custom Delete Confirmation Modal --}}
+            <template x-teleport="body">
+                <div x-show="confirmDeleteOpen" class="relative z-[160]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+                    <!-- Backdrop -->
+                    <div x-show="confirmDeleteOpen" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+                    <!-- Panel -->
+                    <div class="fixed inset-0 z-[160] w-screen overflow-y-auto">
+                        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                            <div x-show="confirmDeleteOpen" @click.away="confirmDeleteOpen = false" @keydown.escape.window="confirmDeleteOpen = false"
+                                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
+                                
+                                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                                    <div class="sm:flex sm:items-start">
+                                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                            <i class='bx bx-trash text-xl text-red-600'></i>
+                                        </div>
+                                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete this task permanently?</h3>
+                                            <div class="mt-2">
+                                                <p class="text-sm font-medium text-slate-500">This action cannot be undone.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                                    <form method="POST" action="{{ route('tasks.destroy', $task) }}" class="w-full sm:w-auto sm:ml-3">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors cursor-pointer">Delete</button>
+                                    </form>
+                                    <button type="button" @click="confirmDeleteOpen = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors cursor-pointer">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
         </div>
     </div>
 
@@ -86,7 +127,13 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 {{-- Breadcrumb --}}
                 <p class="text-xs font-bold text-slate-400 mb-3">
-                    {{ $task->project->space->name }} › {{ $task->project->name }}
+                    @if($task->project && $task->project->space)
+                        {{ $task->project->space->name }} › {{ $task->project->name }}
+                    @elseif($task->project)
+                        {{ $task->project->name }}
+                    @else
+                        <span class="inline-flex items-center gap-1"><i class='bx bx-layer-minus'></i> Standalone Task</span>
+                    @endif
                 </p>
 
                 {{-- Title --}}
@@ -157,7 +204,6 @@
             </div>
             @endif
 
-            {{-- ── Comments (Facebook-Style Layout) ─────────────────────── --}}
             <div class="space-y-4" 
                  x-data="{ 
                      selectedFileName: '', 
@@ -166,7 +212,11 @@
                          const contentInput = document.getElementById('comment-content-input');
                          const html = quill.getSemanticHTML();
                          if (!quill.getText().trim() && !quill.getSemanticHTML().includes('<img')) {
-                             alert('Please enter a comment.');
+                             if (this.selectedFileName) {
+                                 window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a comment', message: 'Please add a comment before commenting the attachment.' } }));
+                             } else {
+                                 window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a comment', message: 'Please enter a comment.' } }));
+                             }
                              return;
                          }
                          contentInput.value = html;
@@ -280,11 +330,36 @@
                                 
                                 {{-- Inline Edit Form (Replaces bubble entirely) --}}
                                 <div x-show="editing" x-cloak class="w-full max-w-2xl mt-1">
-                                    <form method="POST" action="{{ route('tasks.comments.update', $comment) }}" enctype="multipart/form-data" class="space-y-2">
+                                    <form method="POST" action="{{ route('tasks.comments.update', $comment) }}" enctype="multipart/form-data" class="space-y-2"
+                                          @submit.prevent="
+                                              const text = $el.querySelector('textarea[name=content]').value.trim();
+                                              const fileInput = $el.querySelector('input[type=file]');
+                                              const hasFile = (fileInput && fileInput.files.length > 0) || (document.getElementById('edit-file-name-{{ $comment->id }}') && document.getElementById('edit-file-name-{{ $comment->id }}').innerText.trim() !== '');
+                                              if (!text) {
+                                                  if (hasFile) {
+                                                      window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Edit comment', message: 'Please add a comment before commenting the attachment.' } }));
+                                                  } else {
+                                                      window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Edit comment', message: 'Please enter a comment.' } }));
+                                                  }
+                                                  return;
+                                              }
+                                              $el.submit();
+                                          ">
                                         @csrf @method('PATCH')
                                         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
-                                            <textarea name="content" class="w-full bg-white text-slate-800 p-3 text-xs focus:outline-none min-h-[80px] border-0" required>{{ strip_tags($comment->content) }}</textarea>
+                                            <textarea name="content" class="w-full bg-white text-slate-800 p-3 text-xs focus:outline-none min-h-[80px] border-0">{{ strip_tags($comment->content) }}</textarea>
                                             
+                                            @if($comment->attachment_path)
+                                            <div x-data="{ removed: false }" x-show="!removed" class="mx-3 my-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 flex items-center gap-2 w-fit">
+                                                <i class='bx bx-file text-slate-400 text-sm'></i>
+                                                <span class="truncate max-w-[180px]">{{ $comment->attachment_name }}</span>
+                                                <button type="button" @click="removed = true; $refs.deleteInput.value = '1'" class="text-red-500 hover:text-red-700 transition-colors cursor-pointer" title="Delete Attachment">
+                                                    <i class='bx bx-trash text-sm'></i>
+                                                </button>
+                                                <input type="hidden" name="delete_attachment" x-ref="deleteInput" value="0">
+                                            </div>
+                                            @endif
+
                                             <div class="bg-slate-50 border-t border-slate-200 px-3 py-2 flex items-center justify-between">
                                                 <div class="flex items-center gap-2 text-slate-500">
                                                     <input type="file" name="attachment" id="edit-file-{{ $comment->id }}" class="hidden" onchange="document.getElementById('edit-file-name-{{ $comment->id }}').innerText = this.files[0] ? this.files[0].name : ''">
@@ -304,14 +379,39 @@
 
                                 {{-- Attachment link under bubble --}}
                                 @if($comment->attachment_path)
-                                <div class="mt-1 px-1">
-                                    <a href="{{ $comment->attachment_path }}" target="_blank" download
-                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition-all text-xs font-bold shadow-sm group">
-                                        <i class='bx bx-file text-base text-slate-400 group-hover:text-blue-500 transition-colors'></i>
-                                        <span class="truncate max-w-[200px]">{{ $comment->attachment_name }}</span>
-                                        <i class='bx bx-download text-xs ml-1 text-slate-400 group-hover:text-blue-500 transition-colors'></i>
-                                    </a>
-                                </div>
+                                    @php
+                                        $ext = strtolower(pathinfo($comment->attachment_path, PATHINFO_EXTENSION));
+                                        $isImage = in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp']);
+                                    @endphp
+                                    <div class="mt-2 px-1 flex flex-col gap-1.5">
+                                        @if($isImage)
+                                            <div class="group relative w-fit max-w-[300px] rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-slate-50">
+                                                <img src="{{ $comment->attachment_path }}" class="max-h-48 object-cover" alt="Attachment">
+                                                <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                                                    <a href="#" @click.prevent="$dispatch('open-preview', { url: '{{ $comment->attachment_path }}', name: '{{ addslashes($comment->attachment_name) }}', isImage: true })"
+                                                       class="p-2 bg-white rounded-full text-slate-800 hover:text-blue-600 transition-colors shadow-sm" title="Preview">
+                                                        <i class='bx bx-show text-lg'></i>
+                                                    </a>
+                                                    <a href="{{ $comment->attachment_path }}" download class="p-2 bg-white rounded-full text-slate-800 hover:text-blue-600 transition-colors shadow-sm" title="Download">
+                                                        <i class='bx bx-download text-lg'></i>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        @else
+                                            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold shadow-sm w-fit">
+                                                <a href="#" @click.prevent="$dispatch('open-preview', { url: '{{ $comment->attachment_path }}', name: '{{ addslashes($comment->attachment_name) }}', isImage: false })"
+                                                   class="flex items-center gap-1.5 hover:text-blue-600 transition-colors" title="Preview">
+                                                    <i class='bx bx-file text-base text-slate-400'></i>
+                                                    <span class="truncate max-w-[180px]">{{ $comment->attachment_name }}</span>
+                                                    <i class='bx bx-show text-xs text-slate-400'></i>
+                                                </a>
+                                                <span class="text-slate-300 mx-0.5">|</span>
+                                                <a href="{{ $comment->attachment_path }}" download class="text-slate-400 hover:text-blue-600 transition-colors flex items-center" title="Download">
+                                                    <i class='bx bx-download text-xs'></i>
+                                                </a>
+                                            </div>
+                                        @endif
+                                    </div>
                                 @endif
 
                                 {{-- Action Row (Like, Reply, Edit, Delete, time) --}}
@@ -343,12 +443,11 @@
                                             Edit
                                         </button>
                                         <span>·</span>
-                                        <form method="POST" action="{{ route('tasks.comments.destroy', $comment) }}" onsubmit="return confirm('Delete this comment permanently?')" class="inline">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="text-red-500 hover:text-red-700 transition-colors focus:outline-none cursor-pointer">
-                                                Delete
-                                            </button>
-                                        </form>
+                                        <button type="button" 
+                                                @click="window.dispatchEvent(new CustomEvent('confirm-delete', { detail: { url: '{{ route('tasks.comments.destroy', $comment) }}', type: 'comment' } }))"
+                                                class="text-red-500 hover:text-red-700 transition-colors focus:outline-none cursor-pointer">
+                                            Delete
+                                        </button>
                                     @endif
                                     <span>·</span>
                                     <span class="text-slate-400 font-normal">{{ $comment->created_at->diffForHumans() }}</span>
@@ -377,11 +476,36 @@
 
                                                 {{-- Edit Reply Form --}}
                                                 <div x-show="replyEditing" x-cloak class="w-full max-w-xl mt-1">
-                                                    <form method="POST" action="{{ route('tasks.comments.update', $reply) }}" enctype="multipart/form-data" class="space-y-1.5">
+                                                    <form method="POST" action="{{ route('tasks.comments.update', $reply) }}" enctype="multipart/form-data" class="space-y-1.5"
+                                                          @submit.prevent="
+                                                              const text = $el.querySelector('textarea[name=content]').value.trim();
+                                                              const fileInput = $el.querySelector('input[type=file]');
+                                                              const hasFile = (fileInput && fileInput.files.length > 0) || (document.getElementById('edit-reply-file-name-{{ $reply->id }}') && document.getElementById('edit-reply-file-name-{{ $reply->id }}').innerText.trim() !== '');
+                                                              if (!text) {
+                                                                  if (hasFile) {
+                                                                      window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Edit reply', message: 'Please add a comment before commenting the attachment.' } }));
+                                                                  } else {
+                                                                      window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Edit reply', message: 'Please enter a comment.' } }));
+                                                                  }
+                                                                  return;
+                                                              }
+                                                              $el.submit();
+                                                          ">
                                                         @csrf @method('PATCH')
                                                         <div class="bg-white rounded-lg border border-slate-200 overflow-hidden flex flex-col shadow-sm">
-                                                            <textarea name="content" class="w-full bg-white text-slate-800 p-2 text-xs focus:outline-none min-h-[60px] border-0" required>{{ strip_tags($reply->content) }}</textarea>
+                                                            <textarea name="content" class="w-full bg-white text-slate-800 p-2 text-xs focus:outline-none min-h-[60px] border-0">{{ strip_tags($reply->content) }}</textarea>
                                                             
+                                                            @if($reply->attachment_path)
+                                                            <div x-data="{ removed: false }" x-show="!removed" class="mx-2.5 my-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 w-fit">
+                                                                <i class='bx bx-file text-slate-400 text-xs'></i>
+                                                                <span class="truncate max-w-[140px]">{{ $reply->attachment_name }}</span>
+                                                                <button type="button" @click="removed = true; $refs.deleteReplyInput.value = '1'" class="text-red-500 hover:text-red-700 transition-colors cursor-pointer" title="Delete Attachment">
+                                                                    <i class='bx bx-trash text-[11px]'></i>
+                                                                </button>
+                                                                <input type="hidden" name="delete_attachment" x-ref="deleteReplyInput" value="0">
+                                                            </div>
+                                                            @endif
+
                                                             <div class="bg-slate-50 border-t border-slate-200 px-2 py-1.5 flex items-center justify-between">
                                                                 <div class="flex items-center gap-1.5 text-slate-500">
                                                                     <input type="file" name="attachment" id="edit-reply-file-{{ $reply->id }}" class="hidden" onchange="document.getElementById('edit-reply-file-name-{{ $reply->id }}').innerText = this.files[0] ? this.files[0].name : ''">
@@ -401,14 +525,39 @@
 
                                                 {{-- Reply Attachment --}}
                                                 @if($reply->attachment_path)
-                                                <div class="mt-0.5 px-0.5">
-                                                    <a href="{{ $reply->attachment_path }}" target="_blank" download
-                                                       class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-blue-600 transition-all text-[10px] font-bold shadow-sm group">
-                                                        <i class='bx bx-file text-sm text-slate-400 group-hover:text-blue-500 transition-colors'></i>
-                                                        <span class="truncate max-w-[150px]">{{ $reply->attachment_name }}</span>
-                                                        <i class='bx bx-download text-[9px] ml-0.5 text-slate-400 group-hover:text-blue-500 transition-colors'></i>
-                                                    </a>
-                                                </div>
+                                                    @php
+                                                        $replyExt = strtolower(pathinfo($reply->attachment_path, PATHINFO_EXTENSION));
+                                                        $replyIsImage = in_array($replyExt, ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp']);
+                                                    @endphp
+                                                    <div class="mt-1.5 px-0.5">
+                                                        @if($replyIsImage)
+                                                            <div class="group relative w-fit max-w-[200px] rounded-lg overflow-hidden border border-slate-200 shadow-sm bg-slate-50">
+                                                                <img src="{{ $reply->attachment_path }}" class="max-h-32 object-cover" alt="Attachment">
+                                                                <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                                                    <a href="#" @click.prevent="$dispatch('open-preview', { url: '{{ $reply->attachment_path }}', name: '{{ addslashes($reply->attachment_name) }}', isImage: true })"
+                                                                       class="p-1.5 bg-white rounded-full text-slate-800 hover:text-blue-600 transition-colors shadow-sm" title="Preview">
+                                                                        <i class='bx bx-show text-sm'></i>
+                                                                    </a>
+                                                                    <a href="{{ $reply->attachment_path }}" download class="p-1.5 bg-white rounded-full text-slate-800 hover:text-blue-600 transition-colors shadow-sm" title="Download">
+                                                                        <i class='bx bx-download text-sm'></i>
+                                                                    </a>
+                                                                </div>
+                                                            </div>
+                                                        @else
+                                                            <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[10px] font-bold shadow-sm w-fit">
+                                                                <a href="#" @click.prevent="$dispatch('open-preview', { url: '{{ $reply->attachment_path }}', name: '{{ addslashes($reply->attachment_name) }}', isImage: false })"
+                                                                   class="flex items-center gap-1 hover:text-blue-600 transition-colors" title="Preview">
+                                                                    <i class='bx bx-file text-sm text-slate-400'></i>
+                                                                    <span class="truncate max-w-[130px]">{{ $reply->attachment_name }}</span>
+                                                                    <i class='bx bx-show text-[10px] text-slate-400'></i>
+                                                                </a>
+                                                                <span class="text-slate-300 mx-0.5">|</span>
+                                                                <a href="{{ $reply->attachment_path }}" download class="text-slate-400 hover:text-blue-600 transition-colors flex items-center" title="Download">
+                                                                    <i class='bx bx-download text-[10px]'></i>
+                                                                </a>
+                                                            </div>
+                                                        @endif
+                                                    </div>
                                                 @endif
 
                                                 {{-- Action Row for Reply --}}
@@ -416,10 +565,11 @@
                                                     @if($reply->user_id === auth()->id())
                                                         <button type="button" @click="replyEditing = !replyEditing" class="hover:text-slate-700 transition-colors">Edit</button>
                                                         <span>·</span>
-                                                        <form method="POST" action="{{ route('tasks.comments.destroy', $reply) }}" onsubmit="return confirm('Delete this reply permanently?')" class="inline">
-                                                            @csrf @method('DELETE')
-                                                            <button type="submit" class="text-red-400 hover:text-red-600 transition-colors">Delete</button>
-                                                        </form>
+                                                        <button type="button" 
+                                                                @click="window.dispatchEvent(new CustomEvent('confirm-delete', { detail: { url: '{{ route('tasks.comments.destroy', $reply) }}', type: 'reply' } }))"
+                                                                class="text-red-400 hover:text-red-600 transition-colors cursor-pointer">
+                                                            Delete
+                                                        </button>
                                                         <span>·</span>
                                                     @endif
                                                     <span class="text-slate-400 font-normal">{{ $reply->created_at->diffForHumans() }}</span>
@@ -432,13 +582,26 @@
                                     <div class="flex gap-2.5 pt-2" x-data="{ replyContent: '', replyFileSelected: '' }">
                                         <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->first_name.'+'.auth()->user()->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
                                              class="w-7 h-7 rounded-full shrink-0" alt="">
-                                        <form method="POST" action="{{ route('tasks.comments.store', $task) }}" enctype="multipart/form-data" class="flex-1 space-y-1.5">
+                                        <form method="POST" action="{{ route('tasks.comments.store', $task) }}" enctype="multipart/form-data" class="flex-1 space-y-1.5"
+                                              @submit.prevent="
+                                                  const text = $el.querySelector('textarea[name=content]').value.trim();
+                                                  const hasFile = replyFileSelected;
+                                                  if (!text) {
+                                                      if (hasFile) {
+                                                          window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a reply', message: 'Please add a comment before commenting the attachment.' } }));
+                                                      } else {
+                                                          window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a reply', message: 'Please enter a comment.' } }));
+                                                      }
+                                                      return;
+                                                  }
+                                                  $el.submit();
+                                              ">
                                             @csrf
                                             <input type="hidden" name="parent_id" value="{{ $comment->id }}">
                                             
                                             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-sm">
                                                 <textarea name="content" placeholder="Write a reply..." 
-                                                          class="w-full bg-white text-slate-800 p-2.5 text-xs focus:outline-none min-h-[50px] border-0" required></textarea>
+                                                          class="w-full bg-white text-slate-800 p-2.5 text-xs focus:outline-none min-h-[50px] border-0"></textarea>
                                                 
                                                 <div class="bg-slate-50 border-t border-slate-200 px-2.5 py-1.5 flex items-center justify-between">
                                                     <div class="flex items-center gap-2 text-slate-500">
@@ -545,6 +708,169 @@
             @endif
         </div>
 
+    </div>
+</div>
+
+{{-- Global Preview Modal --}}
+<div x-data="{ 
+         previewOpen: false, 
+         previewUrl: '', 
+         previewName: '', 
+         previewIsImage: false 
+     }"
+     x-on:open-preview.window="
+         previewUrl = $event.detail.url; 
+         previewName = $event.detail.name; 
+         previewIsImage = $event.detail.isImage; 
+         previewOpen = true;
+     "
+     @keydown.escape.window="previewOpen = false"
+     class="relative z-[150]" role="dialog" aria-modal="true" x-cloak>
+    
+    <!-- Backdrop -->
+    <div x-show="previewOpen" 
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-950/80 transition-opacity"></div>
+
+    <!-- Modal Layout -->
+    <div x-show="previewOpen" class="fixed inset-0 z-[150] w-screen overflow-y-auto flex items-center justify-center p-4">
+        <div x-show="previewOpen" @click.away="previewOpen = false"
+             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+             class="relative transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all max-w-4xl w-full flex flex-col border border-slate-200">
+            
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class='bx bx-file text-xl text-slate-500 shrink-0'></i>
+                    <h3 class="font-extrabold text-slate-800 text-sm truncate" x-text="previewName"></h3>
+                </div>
+                <div class="flex items-center gap-3 shrink-0 pl-4">
+                    <a :href="previewUrl" download class="text-slate-500 hover:text-blue-600 font-extrabold text-xs flex items-center gap-1 bg-slate-100 px-3 py-1.5 rounded-xl transition-colors">
+                        <i class='bx bx-download text-base'></i> Download
+                    </a>
+                    <button type="button" @click="previewOpen = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class='bx bx-x text-2xl'></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content Area -->
+            <div class="p-6 bg-slate-900/5 flex justify-center items-center min-h-[300px] max-h-[70vh] overflow-auto">
+                <template x-if="previewIsImage">
+                    <img :src="previewUrl" class="max-h-[60vh] max-w-full object-contain rounded-lg shadow-md" alt="Preview Image">
+                </template>
+                <template x-if="!previewIsImage">
+                    <iframe :src="previewUrl" class="w-full h-[60vh] border-0 rounded-lg shadow-inner bg-white" title="Preview Frame"></iframe>
+                </template>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Global Alert/Validation Modal --}}
+<div x-data="{ 
+         alertOpen: false, 
+         alertTitle: 'Write a comment',
+         alertMessage: '' 
+     }"
+     x-show="alertOpen"
+     x-on:open-alert.window="
+         alertTitle = $event.detail.title || 'Write a comment';
+         alertMessage = $event.detail.message; 
+         alertOpen = true;
+     "
+     @keydown.escape.window="alertOpen = false"
+     class="relative z-[160]" role="dialog" aria-modal="true" x-cloak>
+    
+    <!-- Backdrop -->
+    <div x-show="alertOpen" 
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <!-- Panel -->
+    <div class="fixed inset-0 z-[160] w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="alertOpen" @click.away="alertOpen = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
+                
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class='bx bx-info-circle text-xl text-blue-600'></i>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title" x-text="alertTitle">Write a comment</h3>
+                            <div class="mt-2">
+                                <p class="text-sm font-medium text-slate-500" x-text="alertMessage"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <button type="button" @click="alertOpen = false" class="inline-flex w-full justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-blue-700 sm:w-auto transition-colors cursor-pointer">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Global Delete Confirmation Modal for Comments/Replies --}}
+<div x-data="{ 
+         deleteConfirmOpen: false, 
+         deleteConfirmUrl: '', 
+         deleteConfirmType: 'comment' 
+     }"
+     x-show="deleteConfirmOpen"
+     x-on:confirm-delete.window="
+         deleteConfirmUrl = $event.detail.url; 
+         deleteConfirmType = $event.detail.type; 
+         deleteConfirmOpen = true;
+     "
+     @keydown.escape.window="deleteConfirmOpen = false"
+     class="relative z-[160]" role="dialog" aria-modal="true" x-cloak>
+    
+    <!-- Backdrop -->
+    <div x-show="deleteConfirmOpen" 
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <!-- Panel -->
+    <div class="fixed inset-0 z-[160] w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="deleteConfirmOpen" @click.away="deleteConfirmOpen = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
+                
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class='bx bx-trash text-xl text-red-600'></i>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title" x-text="deleteConfirmType === 'reply' ? 'Delete Reply' : 'Delete Comment'">Delete Comment</h3>
+                            <div class="mt-2">
+                                <p class="text-sm font-medium text-slate-500" x-text="deleteConfirmType === 'reply' ? 'Are you sure you want to delete this reply permanently?' : 'Are you sure you want to delete this comment permanently?'"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <form id="delete-comment-form" method="POST" action="" class="w-full sm:w-auto sm:ml-3">
+                        @csrf
+                        @method('DELETE')
+                        <button type="button" @click="document.getElementById('delete-comment-form').action = deleteConfirmUrl; document.getElementById('delete-comment-form').submit();" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors cursor-pointer">Delete</button>
+                    </form>
+                    <button type="button" @click="deleteConfirmOpen = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors cursor-pointer">Cancel</button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

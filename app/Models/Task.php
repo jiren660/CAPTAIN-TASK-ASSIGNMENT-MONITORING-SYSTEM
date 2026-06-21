@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Traits\HasHashid;
+use App\Models\Workspace;
 
 class Task extends Model
 {
     use HasHashid;
 
     protected $fillable = [
-        'project_id', 'parent_task_id', 'title', 'description',
+        'workspace_id', 'project_id', 'parent_task_id', 'title', 'description',
         'status', 'priority', 'creator_id', 'start_date', 'due_date',
         'estimated_minutes', 'actual_minutes_spent', 'recurrence_rule',
     ];
@@ -21,6 +22,11 @@ class Task extends Model
     ];
 
     // ── Relationships ─────────────────────────────────────────────────────
+    public function workspace()
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+
     public function project()
     {
         return $this->belongsTo(Project::class);

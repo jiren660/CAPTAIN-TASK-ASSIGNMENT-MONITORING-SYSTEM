@@ -73,15 +73,22 @@ class DashboardController extends Controller
             ->where('status', 'active')
             ->count();
 
-        // 4. Recent Tasks
-        $recentTasks = Task::whereIn('project_id', $projectIds)
-            ->whereNull('parent_task_id')
+        // 4. Recent Tasks (project tasks + standalone tasks)
+        $recentTasks = Task::whereNull('parent_task_id')
+            ->where(function ($q) use ($projectIds, $workspaceId) {
+                $q->whereIn('project_id', $projectIds)
+                  ->orWhere(function ($q2) use ($workspaceId) {
+                      $q2->whereNull('project_id')
+                         ->where('workspace_id', $workspaceId);
+                  });
+            })
             ->with(['project', 'assignees'])
             ->orderBy('updated_at', 'desc')
             ->take(5)
             ->get();
 
         return view('dashboard', compact(
+            'workspace',
             'tasksDueTodayCount',
             'todayVsYesterday',
             'completedThisWeekCount',

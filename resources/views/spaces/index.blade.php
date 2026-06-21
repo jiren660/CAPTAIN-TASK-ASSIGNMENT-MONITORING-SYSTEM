@@ -4,100 +4,282 @@
 @section('header_title', 'Spaces Management')
 
 @section('content')
-    <div class="mb-6 flex justify-between items-end">
-        <div>
-            <h2 class="text-2xl font-black text-slate-800">Spaces</h2>
-            <p class="text-sm text-slate-500 font-medium mt-1">Manage departments, teams, or projects in {{ $workspace->name }}.</p>
+<div class="space-y-8 pb-12">
+
+    {{-- ── Premium Hero Header ─────────────────────────────────────────── --}}
+    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 p-8 text-white shadow-xl">
+        {{-- Glowing Orbs --}}
+        <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"></div>
+        <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
+        
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest backdrop-blur-md mb-3 border border-white/10">
+                    <i class='bx bx-layer'></i> Space Management
+                </span>
+                <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
+                    Your Spaces
+                </h1>
+                <p class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl">
+                    Manage departments, teams, or projects in {{ $workspace->name }}. Group your workspace members into functional groups.
+                </p>
+            </div>
+            
+            @if($workspace->pivot->workspace_role === 'owner')
+            <div class="flex items-center gap-3 shrink-0">
+                <button type="button" @click="$dispatch('open-create-space-modal')" class="group relative inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-indigo-600 rounded-2xl font-extrabold text-sm shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden">
+                    <div class="absolute inset-0 w-full h-full bg-indigo-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <i class='bx bx-plus-circle text-xl relative z-10'></i>
+                    <span class="relative z-10">Create Space</span>
+                </button>
+            </div>
+            @endif
         </div>
-        @if($workspace->pivot->workspace_role === 'owner')
-        <button type="button" @click="$dispatch('open-create-space-modal')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-colors shadow-sm flex items-center gap-2">
-            <i class='bx bx-plus-circle'></i> Create Space
-        </button>
-        @endif
     </div>
 
+    {{-- ── Spaces Grid ────────────────────────────────────────── --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($spaces as $space)
-            <a href="{{ route('spaces.show', $space) }}" data-nav-link class="block bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-md hover:border-indigo-200 transition-all group">
-                <div class="flex justify-between items-start mb-4">
-                    <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-black group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                        {{ strtoupper(substr($space->name, 0, 1)) }}
+            <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between">
+                {{-- Background Glow --}}
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
+                
+                <div class="relative z-10 flex-1 flex flex-col">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center text-xl font-black transition-colors duration-300 shadow-sm border border-indigo-100 group-hover:border-indigo-500">
+                            {{ strtoupper(substr($space->name, 0, 1)) }}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold shadow-sm select-none">
+                                {{ $space->members_count }} Members
+                            </span>
+                            @if($workspace->pivot->workspace_role === 'owner')
+                                <div class="relative" x-data="{ open: false }">
+                                    <button @click="open = !open" @click.away="open = false" type="button" 
+                                            class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer focus:outline-none" 
+                                            title="Space Actions">
+                                        <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                                    </button>
+                                    
+                                    <div x-show="open" x-cloak
+                                         x-transition:enter="transition ease-out duration-100"
+                                         x-transition:enter-start="transform opacity-0 scale-95"
+                                         x-transition:enter-end="transform opacity-100 scale-100"
+                                         x-transition:leave="transition ease-in duration-75"
+                                         x-transition:leave-start="transform opacity-100 scale-100"
+                                         x-transition:leave-end="transform opacity-0 scale-95"
+                                         class="absolute right-0 mt-1 w-32 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
+                                        <button type="button" 
+                                                @click="$dispatch('open-edit-space-modal', { id: '{{ $space->id }}', name: '{{ addslashes($space->name) }}', description: '{{ addslashes($space->description) }}', action: '{{ route('spaces.update', $space) }}' })"
+                                                class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                            <i class='bx bx-edit text-sm text-slate-400'></i> Edit Space
+                                        </button>
+                                        <button type="button" 
+                                                @click="$dispatch('open-delete-space-modal', { name: '{{ addslashes($space->name) }}', action: '{{ route('spaces.destroy', $space) }}' })"
+                                                class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                            <i class='bx bx-trash text-sm text-red-500'></i> Delete Space
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
                     </div>
-                    <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold">{{ $space->members_count }} Members</span>
+                    
+                    <h3 class="font-black text-lg text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{{ $space->name }}</h3>
+                    <p class="text-sm font-medium text-slate-500 line-clamp-2 min-h-[40px] flex-1">
+                        {{ $space->description ?: 'No description provided for this space.' }}
+                    </p>
+                    
+                    <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
+                            <i class='bx bx-folder text-base text-slate-300'></i>
+                            <span>{{ $space->projects->count() }} Projects</span>
+                        </div>
+                        <a href="{{ route('spaces.show', $space) }}" data-nav-link class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
+                            View Space <i class='bx bx-right-arrow-alt text-sm'></i>
+                        </a>
+                    </div>
                 </div>
-                <h3 class="text-lg font-extrabold text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{{ $space->name }}</h3>
-                <p class="text-sm text-slate-500 font-medium line-clamp-2">{{ $space->description ?: 'No description provided.' }}</p>
-            </a>
+            </div>
         @empty
-            <div class="col-span-full py-12 flex flex-col items-center justify-center bg-white border border-slate-200 border-dashed rounded-3xl">
-                <div class="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-300 text-3xl mb-4">
+            <div class="col-span-full py-24 text-center px-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                <div class="w-24 h-24 rounded-full bg-indigo-50 text-indigo-200 flex items-center justify-center text-5xl mx-auto mb-6">
                     <i class='bx bx-layer'></i>
                 </div>
-                <p class="text-slate-500 font-bold">No spaces created yet.</p>
-                <p class="text-slate-400 text-sm mt-1 mb-4">Spaces help organize your workspace members into functional groups.</p>
+                <h3 class="text-xl font-black text-slate-800 mb-2">No Spaces Yet</h3>
+                <p class="text-slate-500 font-medium text-sm max-w-sm mx-auto">Spaces help organize your workspace members into functional groups.</p>
                 @if($workspace->pivot->workspace_role === 'owner')
-                <button type="button" @click="$dispatch('open-create-space-modal')" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-xl font-bold text-sm transition-colors">
-                    Create your first space
+                <button type="button" @click="$dispatch('open-create-space-modal')" class="inline-flex items-center gap-2 mt-8 px-6 py-3 bg-indigo-600 text-white rounded-2xl text-sm font-bold hover:bg-indigo-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
+                    <i class='bx bx-plus text-lg'></i> Create First Space
                 </button>
                 @endif
             </div>
         @endforelse
     </div>
 
-    <!-- Create Space Modal -->
-    @if($workspace->pivot->workspace_role === 'owner')
-    <div x-data="{ open: false }"
-         x-on:open-create-space-modal.window="open = true"
-         @keydown.escape.window="open = false"
-         class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-        
-        <div x-show="open" x-cloak
-             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-slate-900/50 transition-opacity pointer-events-auto"></div>
+</div>
 
-        <div class="fixed inset-0 z-10 w-screen overflow-y-auto pointer-events-none">
-            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0" x-show="open" x-cloak>
-                <div x-show="open" x-cloak @click.away="open = false"
-                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg pointer-events-auto flex flex-col">
-                    
-                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                        <h3 class="font-extrabold text-lg text-slate-800">Create New Space</h3>
-                        <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
-                            <i class='bx bx-x text-2xl'></i>
+<!-- Create Space Modal -->
+@if($workspace->pivot->workspace_role === 'owner')
+<div x-data="{ open: false }"
+     x-show="open"
+     x-on:open-create-space-modal.window="open = true"
+     @keydown.escape.window="open = false"
+     class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg flex flex-col">
+                
+                <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <h3 class="font-extrabold text-lg text-slate-800">Create New Space</h3>
+                    <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class='bx bx-x text-2xl'></i>
+                    </button>
+                </div>
+                
+                <form method="POST" action="{{ route('spaces.store') }}" class="p-6 space-y-5">
+                    @csrf
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Space Name</label>
+                        <input name="name" type="text" required
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all"
+                            placeholder="e.g. Marketing, Engineering">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <textarea name="description" rows="3"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all resize-none"
+                            placeholder="What is the purpose of this space?"></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="open = false"
+                            class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                        <button type="submit"
+                            class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
+                            Create Space
                         </button>
                     </div>
-                    
-                    <form method="POST" action="{{ route('spaces.store') }}" class="p-6 space-y-5">
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+<!-- Edit Space Modal -->
+@if($workspace->pivot->workspace_role === 'owner')
+<div x-data="{ open: false, id: '', name: '', description: '', action: '' }"
+     x-show="open"
+     x-on:open-edit-space-modal.window="open = true; id = $event.detail.id; name = $event.detail.name; description = $event.detail.description; action = $event.detail.action"
+     @keydown.escape.window="open = false"
+     class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg flex flex-col">
+                
+                <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <h3 class="font-extrabold text-lg text-slate-800">Edit Space</h3>
+                    <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class='bx bx-x text-2xl'></i>
+                    </button>
+                </div>
+                
+                <form method="POST" :action="action" class="p-6 space-y-5">
+                    @csrf
+                    @method('PATCH')
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Space Name</label>
+                        <input name="name" type="text" x-model="name" required
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all"
+                            placeholder="e.g. Marketing, Engineering">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <textarea name="description" rows="3" x-model="description"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all resize-none"
+                            placeholder="What is the purpose of this space?"></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="open = false"
+                            class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                        <button type="submit"
+                            class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+<!-- Delete Space Confirmation Modal -->
+@if($workspace->pivot->workspace_role === 'owner')
+<div x-data="{ open: false, name: '', action: '' }"
+     x-show="open"
+     x-on:open-delete-space-modal.window="open = true; name = $event.detail.name; action = $event.detail.action"
+     @keydown.escape.window="open = false"
+     class="relative z-[110]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class='bx bx-trash text-xl text-red-600'></i>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete <span x-text="name"></span> permanently?</h3>
+                            <div class="mt-2">
+                                <p class="text-sm font-medium text-slate-500">This action cannot be undone. All projects and tasks belonging to this space will be deleted permanently.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-4 flex justify-end items-center gap-3 border-t border-slate-100">
+                    <button type="button" @click="open = false" class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">Cancel</button>
+                    <form method="POST" :action="action" class="inline-block">
                         @csrf
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1.5">Space Name</label>
-                            <input name="name" type="text" required
-                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all"
-                                placeholder="e.g. Marketing, Engineering">
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
-                            <textarea name="description" rows="3"
-                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all resize-none"
-                                placeholder="What is the purpose of this space?"></textarea>
-                        </div>
-
-                        <div class="flex justify-end gap-3 pt-2">
-                            <button type="button" @click="open = false"
-                                class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
-                            <button type="submit"
-                                class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
-                                Create Space
-                            </button>
-                        </div>
+                        @method('DELETE')
+                        <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap">Delete Space</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
-    @endif
+</div>
+@endif
 @endsection

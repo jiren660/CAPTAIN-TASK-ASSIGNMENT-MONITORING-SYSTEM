@@ -38,4 +38,29 @@ class ProjectController extends Controller
 
         return redirect()->route('projects.index')->with('success', 'Project created successfully!');
     }
+
+    public function update(Request $request, Project $project)
+    {
+        $request->validate([
+            'space_id' => 'required|exists:spaces,id',
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+        ]);
+
+        $project->update([
+            'space_id' => $request->space_id,
+            'name' => $request->name,
+            'description' => $request->description,
+        ]);
+
+        return redirect()->route('projects.index')->with('success', 'Project updated successfully!');
+    }
+
+    public function destroy(Project $project)
+    {
+        $name = $project->name;
+        $project->delete();
+
+        return redirect()->route('projects.index')->with('success', 'Project "' . $name . '" deleted successfully!');
+    }
 }

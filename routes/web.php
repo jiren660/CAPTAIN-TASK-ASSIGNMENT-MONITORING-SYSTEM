@@ -65,6 +65,8 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
         Route::get('/', [\App\Http\Controllers\SpaceController::class, 'index'])->name('index');
         Route::post('/', [\App\Http\Controllers\SpaceController::class, 'store'])->name('store');
         Route::get('/{space}', [\App\Http\Controllers\SpaceController::class, 'show'])->name('show');
+        Route::patch('/{space}', [\App\Http\Controllers\SpaceController::class, 'update'])->name('update');
+        Route::delete('/{space}', [\App\Http\Controllers\SpaceController::class, 'destroy'])->name('destroy');
         Route::post('/{space}/members', [\App\Http\Controllers\SpaceController::class, 'addMember'])->name('members.add');
         Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
         Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
@@ -79,7 +81,10 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::delete('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'destroyComment'])->name('tasks.comments.destroy');
 
     // Project Management
-    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store']);
+    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
+
+    // Timesheet / Calendar
+    Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');
 });
 
 // ── System Admin ──────────────────────────────────────────────────────────────

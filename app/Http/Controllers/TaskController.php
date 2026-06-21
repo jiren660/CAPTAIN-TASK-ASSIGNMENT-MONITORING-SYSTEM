@@ -34,9 +34,15 @@ class TaskController extends Controller
 
         $projectIds = $spaces->flatMap(fn($s) => $s->projects->pluck('id'));
 
-        // Build task query
-        $query = Task::whereIn('project_id', $projectIds)
-                     ->whereNull('parent_task_id') // top-level only
+        // Build task query — project tasks + standalone workspace tasks
+        $query = Task::whereNull('parent_task_id')
+                     ->where(function ($q) use ($projectIds, $workspaceId) {
+                         $q->whereIn('project_id', $projectIds)
+                           ->orWhere(function ($q2) use ($workspaceId) {
+                               $q2->whereNull('project_id')
+                                  ->where('workspace_id', $workspaceId);
+                           });
+                     })
                      ->with(['project.space', 'assignees', 'tags', 'subtasks']);
 
         // --- Filters ---
@@ -74,8 +80,16 @@ class TaskController extends Controller
 
         $tasks = $query->paginate(20)->withQueryString();
 
-        // Stats
-        $allTasks       = Task::whereIn('project_id', $projectIds)->whereNull('parent_task_id');
+        // Stats — include standalone tasks
+        $allTasksQuery = Task::whereNull('parent_task_id')
+            ->where(function ($q) use ($projectIds, $workspaceId) {
+                $q->whereIn('project_id', $projectIds)
+                  ->orWhere(function ($q2) use ($workspaceId) {
+                      $q2->whereNull('project_id')
+                         ->where('workspace_id', $workspaceId);
+                  });
+            });
+        $allTasks       = clone $allTasksQuery;
         $totalCount     = (clone $allTasks)->count();
         $doneCount      = (clone $allTasks)->where('status', 'Done')->count();
         $inProgressCount= (clone $allTasks)->where('status', 'In Progress')->count();
@@ -109,7 +123,7 @@ class TaskController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'project_id'  => 'required|exists:projects,id',
+            'project_id'  => 'nullable|exists:projects,id',
             'title'       => 'required|string|max:255',
             'description' => 'nullable|string',
             'status'      => 'required|in:To Do,In Progress,In Review,Blocked,Done',
@@ -121,9 +135,12 @@ class TaskController extends Controller
             'assignees.*' => 'exists:users,id',
         ]);
 
+        $workspaceId = session('active_workspace_id');
+
         $task = Task::create([
             ...$validated,
-            'creator_id' => Auth::id(),
+            'workspace_id' => $workspaceId,
+            'creator_id'   => Auth::id(),
         ]);
 
         if (!empty($validated['assignees'])) {
@@ -263,9 +280,6 @@ class TaskController extends Controller
         return back()->with('success', 'Comment posted successfully.');
     }
 
-    /**
-     * Update a comment.
-     */
     public function updateComment(Request $request, \App\Models\TaskComment $comment)
     {
         if ($comment->user_id !== Auth::id()) {
@@ -275,11 +289,21 @@ class TaskController extends Controller
         $request->validate([
             'content' => 'required|string|max:5000',
             'attachment' => 'nullable|file|max:10240', // Max 10MB
+            'delete_attachment' => 'nullable|boolean',
         ]);
 
         $commentData = [
             'content' => $request->content,
         ];
+
+        // If user requested deleting the existing attachment
+        if ($request->boolean('delete_attachment')) {
+            if ($comment->attachment_path && file_exists(public_path($comment->attachment_path))) {
+                @unlink(public_path($comment->attachment_path));
+            }
+            $commentData['attachment_path'] = null;
+            $commentData['attachment_name'] = null;
+        }
 
         if ($request->hasFile('attachment')) {
             // Delete old file if exists

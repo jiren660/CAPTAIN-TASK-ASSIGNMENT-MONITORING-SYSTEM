@@ -21,7 +21,7 @@ class SpaceController extends Controller
     public function index()
     {
         $workspace = $this->getActiveWorkspace();
-        $spaces = $workspace->spaces()->withCount('members')->get();
+        $spaces = $workspace->spaces()->withCount('members')->with('projects')->get();
 
         return view('spaces.index', compact('workspace', 'spaces'));
     }
@@ -72,6 +72,46 @@ class SpaceController extends Controller
         $availableMembers = $availableMembersQuery->get();
 
         return view('spaces.show', compact('workspace', 'space', 'availableMembers'));
+    }
+
+    public function update(Request $request, Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can update spaces.');
+        }
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $space->update($data);
+
+        return back()->with('success', 'Space updated successfully.');
+    }
+
+    public function destroy(Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can delete spaces.');
+        }
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        $name = $space->name;
+        $space->delete();
+
+        return redirect()->route('spaces.index')->with('success', 'Space "' . $name . '" deleted successfully.');
     }
 
     public function addMember(Request $request, Space $space)
