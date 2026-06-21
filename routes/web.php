@@ -36,9 +36,7 @@ Route::middleware('auth')->group(function () {
 
 // ── Tenant App (requires auth + workspace) ────────────────────────────────────
 Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
     // Workspace member management (owner only)
     Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
@@ -75,7 +73,10 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     // Task Management
     Route::resource('tasks', \App\Http\Controllers\TaskController::class);
     Route::patch('/tasks/{task}/status', [\App\Http\Controllers\TaskController::class, 'updateStatus'])->name('tasks.status');
+    Route::patch('/tasks/{task}/field', [\App\Http\Controllers\TaskController::class, 'updateField'])->name('tasks.updateField');
     Route::post('/tasks/{task}/comments', [\App\Http\Controllers\TaskController::class, 'storeComment'])->name('tasks.comments.store');
+    Route::patch('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'updateComment'])->name('tasks.comments.update');
+    Route::delete('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'destroyComment'])->name('tasks.comments.destroy');
 
     // Project Management
     Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store']);

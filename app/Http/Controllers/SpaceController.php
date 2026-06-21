@@ -58,12 +58,18 @@ class SpaceController extends Controller
         
         $space->load('members', 'creator');
 
-        $availableMembers = $workspace->users()
+        $isOwner = $workspace->pivot->workspace_role === 'owner';
+        $availableMembersQuery = $workspace->users()
             ->wherePivot('workspace_role', '!=', 'owner')
             ->whereDoesntHave('spaces', function ($q) use ($workspace) {
                 $q->where('workspace_id', $workspace->id);
-            })
-            ->get();
+            });
+
+        if (!$isOwner && !$workspace->allow_space_admin_add_guests) {
+            $availableMembersQuery->wherePivot('workspace_role', '!=', 'guest');
+        }
+
+        $availableMembers = $availableMembersQuery->get();
 
         return view('spaces.show', compact('workspace', 'space', 'availableMembers'));
     }
@@ -76,7 +82,9 @@ class SpaceController extends Controller
             abort(403);
         }
 
-        if ($workspace->pivot->workspace_role !== 'owner') {
+        $isOwner = $workspace->pivot->workspace_role === 'owner';
+
+        if (!$isOwner) {
             if (!$workspace->allow_space_admin_add_members) {
                 abort(403, 'Space Admins are currently not allowed to manage members in this workspace.');
             }
@@ -93,13 +101,26 @@ class SpaceController extends Controller
         ]);
 
         $user = User::findOrFail($request->user_id);
-        if (!$workspace->hasUser($user)) {
+        
+        // Get the target workspace member
+        $workspaceUser = $workspace->users()->where('users.id', $user->id)->first();
+        if (!$workspaceUser) {
             abort(403, 'User is not in this workspace.');
+        }
+
+        $isGuest = $workspaceUser->pivot->workspace_role === 'guest';
+        if ($isGuest && !$isOwner && !$workspace->allow_space_admin_add_guests) {
+            abort(403, 'Space Admins are not allowed to add guests to spaces.');
         }
 
         $space->members()->syncWithoutDetaching([
             $user->id => ['role' => $request->role]
         ]);
+
+        // Upgrade guest to member since they now have space access
+        if ($isGuest) {
+            $workspace->users()->updateExistingPivot($user->id, ['workspace_role' => 'member']);
+        }
 
         return back()->with('success', 'Member added to space successfully.');
     }

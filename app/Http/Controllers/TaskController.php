@@ -199,16 +199,132 @@ class TaskController extends Controller
     }
 
     /**
+     * Quick field update (status, priority, due_date) via AJAX.
+     */
+    public function updateField(Request $request, Task $task)
+    {
+        $validated = $request->validate([
+            'field' => 'required|string|in:status,priority,due_date',
+            'value' => 'nullable',
+        ]);
+
+        $field = $validated['field'];
+        $value = $validated['value'];
+
+        if ($field === 'status') {
+            $request->validate(['value' => 'required|in:To Do,In Progress,In Review,Blocked,Done']);
+        } elseif ($field === 'priority') {
+            $request->validate(['value' => 'required|in:low,medium,high,urgent']);
+        } elseif ($field === 'due_date') {
+            $request->validate(['value' => 'nullable|date']);
+        }
+
+        $task->update([$field => $value]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'field' => $field,
+                'value' => $value,
+                'display_value' => ($field === 'due_date' && $task->due_date) ? $task->due_date->format('M d, Y') : $value
+            ]);
+        }
+        return back()->with('success', ucfirst($field) . ' updated.');
+    }
+
+    /**
      * Store a comment on a task.
      */
     public function storeComment(Request $request, Task $task)
     {
-        $request->validate(['content' => 'required|string|max:5000']);
-        $task->comments()->create([
+        $request->validate([
+            'content' => 'required|string|max:5000',
+            'attachment' => 'nullable|file|max:10240', // Max 10MB
+            'parent_id' => 'nullable|exists:task_comments,id',
+        ]);
+
+        $commentData = [
             'user_id' => Auth::id(),
             'content' => $request->content,
+            'parent_id' => $request->parent_id,
+        ];
+
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $fileName = time() . '_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/comments'), $fileName);
+            
+            $commentData['attachment_path'] = '/uploads/comments/' . $fileName;
+            $commentData['attachment_name'] = $file->getClientOriginalName();
+        }
+
+        $task->comments()->create($commentData);
+
+        return back()->with('success', 'Comment posted successfully.');
+    }
+
+    /**
+     * Update a comment.
+     */
+    public function updateComment(Request $request, \App\Models\TaskComment $comment)
+    {
+        if ($comment->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'content' => 'required|string|max:5000',
+            'attachment' => 'nullable|file|max:10240', // Max 10MB
         ]);
-        return back()->with('success', 'Comment added.');
+
+        $commentData = [
+            'content' => $request->content,
+        ];
+
+        if ($request->hasFile('attachment')) {
+            // Delete old file if exists
+            if ($comment->attachment_path && file_exists(public_path($comment->attachment_path))) {
+                @unlink(public_path($comment->attachment_path));
+            }
+            
+            $file = $request->file('attachment');
+            $fileName = time() . '_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/comments'), $fileName);
+            
+            $commentData['attachment_path'] = '/uploads/comments/' . $fileName;
+            $commentData['attachment_name'] = $file->getClientOriginalName();
+        }
+
+        $comment->update($commentData);
+
+        return back()->with('success', 'Comment updated successfully.');
+    }
+
+    /**
+     * Delete a comment.
+     */
+    public function destroyComment(\App\Models\TaskComment $comment)
+    {
+        if ($comment->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // Delete attachment if exists
+        if ($comment->attachment_path && file_exists(public_path($comment->attachment_path))) {
+            @unlink(public_path($comment->attachment_path));
+        }
+
+        // Delete child replies and their attachments
+        foreach ($comment->replies as $reply) {
+            if ($reply->attachment_path && file_exists(public_path($reply->attachment_path))) {
+                @unlink(public_path($reply->attachment_path));
+            }
+            $reply->delete();
+        }
+
+        $comment->delete();
+
+        return back()->with('success', 'Comment deleted.');
     }
 
     /**
@@ -226,15 +342,23 @@ class TaskController extends Controller
      */
     private function getAssignableMembers(Workspace $workspace, User $user)
     {
+        $ownerId = $workspace->users()->wherePivot('workspace_role', 'owner')->value('users.id');
+
         if ($user->is_system_admin || $workspace->getUserRole($user) === 'owner') {
-            return $workspace->users()->get();
+            $query = $workspace->users();
+        } else {
+            // Space admins and regular members can only assign users who share a space with them
+            $userSpaceIds = $user->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id');
+            
+            $query = User::whereHas('spaces', function($q) use ($userSpaceIds) {
+                $q->whereIn('spaces.id', $userSpaceIds);
+            });
         }
 
-        // Space admins and regular members can only assign users who share a space with them
-        $userSpaceIds = $user->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id');
-        
-        return User::whereHas('spaces', function($q) use ($userSpaceIds) {
-            $q->whereIn('spaces.id', $userSpaceIds);
-        })->get();
+        if ($ownerId) {
+            $query->where('users.id', '!=', $ownerId);
+        }
+
+        return $query->get();
     }
 }
