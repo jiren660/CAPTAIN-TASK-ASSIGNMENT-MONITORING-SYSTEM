@@ -35,6 +35,7 @@ $fullName   = addslashes($member->first_name . ' ' . $member->last_name);
 <div class="member-card org-node bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-2.5 shadow-sm hover:shadow-md group relative"
      draggable="{{ !$isOwner && $canManage ? 'true' : 'false' }}"
      data-user-id="{{ $member->getRouteKey() }}"
+     data-user-name="{{ $member->first_name }} {{ $member->last_name }}"
      data-space-id="{{ $spaceId ?? 'null' }}"
      data-space-role="{{ $spaceRole ?? '' }}">
 

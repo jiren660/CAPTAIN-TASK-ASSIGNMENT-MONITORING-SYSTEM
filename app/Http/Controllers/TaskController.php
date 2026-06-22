@@ -33,6 +33,8 @@ class TaskController extends Controller
         $spaces = $spaceQuery->with('projects')->get();
 
         $projectIds = $spaces->flatMap(fn($s) => $s->projects->pluck('id'));
+        $standaloneProjectIds = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->pluck('id');
+        $allVisibleProjectIds = $projectIds->concat($standaloneProjectIds);
 
         // Build task query — project tasks + standalone workspace tasks
         $query = Task::whereNull('parent_task_id')
@@ -111,10 +113,11 @@ class TaskController extends Controller
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
+        $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
         $selectedProjectId = $request->get('project_id');
 
-        return view('tasks.create', compact('spaces', 'members', 'selectedProjectId', 'workspace'));
+        return view('tasks.create', compact('spaces', 'standaloneProjects', 'members', 'selectedProjectId', 'workspace'));
     }
 
     /**
@@ -199,10 +202,11 @@ class TaskController extends Controller
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
+        $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
         $task->load(['assignees', 'project']);
 
-        return view('tasks.edit', compact('task', 'spaces', 'members'));
+        return view('tasks.edit', compact('task', 'spaces', 'standaloneProjects', 'members'));
     }
 
     /**
@@ -220,6 +224,7 @@ class TaskController extends Controller
             'estimated_minutes' => 'nullable|integer|min:0',
             'assignees'   => 'nullable|array',
             'assignees.*' => 'exists:users,id',
+            'project_id'  => 'nullable|exists:projects,id',
         ]);
 
         $task->update($validated);

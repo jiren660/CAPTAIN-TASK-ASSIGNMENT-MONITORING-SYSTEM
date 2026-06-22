@@ -26,11 +26,12 @@
                 @error('title') <p class="text-red-500 text-xs font-bold mt-1">{{ $message }}</p> @enderror
             </div>
 
-            {{-- Project --}}
+            {{-- Project (optional) --}}
             <div>
-                <label class="block text-sm font-bold text-slate-700 mb-1.5">Project</label>
-                <select name="project_id" required
+                <label class="block text-sm font-bold text-slate-700 mb-1.5">Project <span class="text-slate-400 font-medium ml-1">(Optional)</span></label>
+                <select name="project_id"
                         class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    <option value="">— No Project (Standalone Task) —</option>
                     @foreach($spaces as $space)
                         @if($space->projects->count())
                             <optgroup label="{{ $space->name }}">
@@ -42,6 +43,15 @@
                             </optgroup>
                         @endif
                     @endforeach
+                    @if($standaloneProjects->count())
+                        <optgroup label="Standalone Projects">
+                            @foreach($standaloneProjects as $project)
+                                <option value="{{ $project->id }}" @selected(old('project_id', $task->project_id) == $project->id)>
+                                    {{ $project->name }}
+                                </option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
             </div>
 

@@ -70,6 +70,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
         Route::post('/{space}/members', [\App\Http\Controllers\SpaceController::class, 'addMember'])->name('members.add');
         Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
         Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
+        Route::delete('/{space}', [\App\Http\Controllers\SpaceController::class, 'destroy'])->name('destroy');
     });
 
     // Task Management

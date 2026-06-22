@@ -1,20 +1,29 @@
 @php $tplUrl = route('workspace.members.transferSpace', [$workspace, 'XUIDX']); @endphp
 <script>
-const CSRF_TOKEN = '{{ csrf_token() }}';
-// Safe URL: replace placeholder, never rtrim
-const TRANSFER_BASE = '{{ $tplUrl }}'.replace('/XUIDX/transfer-space', '');
+if (typeof CSRF_TOKEN === 'undefined') {
+    var CSRF_TOKEN = '{{ csrf_token() }}';
+}
+if (typeof TRANSFER_BASE === 'undefined') {
+    var TRANSFER_BASE = '{{ $tplUrl }}'.replace('/XUIDX/transfer-space', '');
+}
 
-let skipTransferWarning = false;
-let pendingTransfer     = null;
+var skipTransferWarning = false;
+var pendingTransfer     = null;
 
 document.addEventListener('DOMContentLoaded', initDragDrop);
+initDragDrop();
 
 function initDragDrop() {
-    document.querySelectorAll('.member-card[draggable]').forEach(c => {
+    // Only bind to genuinely draggable cards (draggable="true")
+    document.querySelectorAll('.member-card[draggable="true"]').forEach(c => {
+        if (c.dataset.dragBound) return; // Avoid duplicate listeners on PJAX re-runs
+        c.dataset.dragBound = '1';
         c.addEventListener('dragstart', onDragStart);
         c.addEventListener('dragend',   onDragEnd);
     });
     document.querySelectorAll('.drop-zone[data-space-id]').forEach(z => {
+        if (z.dataset.dropBound) return; // Avoid duplicate listeners on PJAX re-runs
+        z.dataset.dropBound = '1';
         z.addEventListener('dragover',  onDragOver);
         z.addEventListener('dragleave', onDragLeave);
         z.addEventListener('drop',      onDrop);
@@ -43,17 +52,20 @@ function onDragEnd() {
 
 function onDragOver(e) {
     e.preventDefault();
+    e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
     e.currentTarget.classList.add('drag-over');
 }
 
 function onDragLeave(e) {
+    e.stopPropagation();
     if (!e.currentTarget.contains(e.relatedTarget))
         e.currentTarget.classList.remove('drag-over');
 }
 
 async function onDrop(e) {
     e.preventDefault();
+    e.stopPropagation();
     e.currentTarget.classList.remove('drag-over');
 
     let d;
@@ -63,8 +75,16 @@ async function onDrop(e) {
     const tSpaceId   = (!rawSpaceId || rawSpaceId === 'null') ? null : rawSpaceId;
     const tRole      = e.currentTarget.dataset.dropRole || 'member';
 
+    let currentSpaceNorm = d.currentSpace === 'null' ? null : d.currentSpace;
+    let currentRoleNorm  = d.currentRole;
+    
+    // Normalize guest role from empty string
+    if (currentSpaceNorm === null && (!currentRoleNorm || currentRoleNorm === '')) {
+        currentRoleNorm = 'guest';
+    }
+
     // Same slot — skip
-    if (String(d.currentSpace) === String(tSpaceId ?? 'null') && d.currentRole === tRole) return;
+    if (String(currentSpaceNorm) === String(tSpaceId) && currentRoleNorm === tRole) return;
 
     pendingTransfer = {
         userId:        d.userId,

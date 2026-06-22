@@ -35,16 +35,16 @@
                 </div>
             </div>
 
-            {{-- Assign Space --}}
+            {{-- Assign Space (Optional) --}}
             <div>
-                <label class="block text-sm font-black text-slate-700 mb-2" for="space_id">Assign to Space <span class="text-red-500">*</span></label>
+                <label class="block text-sm font-black text-slate-700 mb-2" for="space_id">Assign to Space <span class="text-slate-400 font-medium ml-1">(Optional)</span></label>
                 <div class="relative">
                     <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                         <i class='bx bx-layer'></i>
                     </div>
-                    <select id="space_id" name="space_id" required
+                    <select id="space_id" name="space_id"
                             class="w-full pl-11 pr-10 py-3 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 bg-white appearance-none cursor-pointer transition-all shadow-sm">
-                        <option value="">— Select a Space —</option>
+                        <option value="">— No Space (Standalone Project) —</option>
                         @foreach($spaces as $space)
                             <option value="{{ $space->id }}">{{ $space->name }}</option>
                         @endforeach
@@ -53,7 +53,7 @@
                         <i class='bx bx-chevron-down text-lg'></i>
                     </div>
                 </div>
-                <p class="text-[11px] font-bold text-slate-400 mt-2">The project will inherit the members and settings of this space.</p>
+                <p class="text-[11px] font-bold text-slate-400 mt-2">Leave blank to create a standalone project not tied to any space.</p>
             </div>
 
             {{-- Description --}}

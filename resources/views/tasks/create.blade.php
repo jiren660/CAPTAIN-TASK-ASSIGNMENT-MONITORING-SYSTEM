@@ -22,7 +22,7 @@
                 @error('title') <p class="text-red-500 text-xs font-bold mt-1">{{ $message }}</p> @enderror
             </div>
 
-            {{-- Project (grouped by Space) --}}
+            {{-- Project (optional, grouped by Space) --}}
             <div>
                 <label class="block text-sm font-bold text-slate-700 mb-1.5" for="project_id">
                     Project
@@ -42,6 +42,15 @@
                             </optgroup>
                         @endif
                     @endforeach
+                    @if($standaloneProjects->count())
+                        <optgroup label="Standalone Projects">
+                            @foreach($standaloneProjects as $project)
+                                <option value="{{ $project->id }}" @selected(old('project_id', $selectedProjectId) == $project->id)>
+                                    {{ $project->name }}
+                                </option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
                 @error('project_id') <p class="text-red-500 text-xs font-bold mt-1">{{ $message }}</p> @enderror
             </div>

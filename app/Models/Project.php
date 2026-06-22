@@ -9,7 +9,9 @@ class Project extends Model
 {
     use HasHashid;
 
-    protected $fillable = ['space_id', 'name', 'description', 'status', 'created_by'];
+    protected $fillable = ['workspace_id', 'space_id', 'name', 'description', 'status', 'created_by'];
+
+    // space_id is nullable — projects can exist without a space
 
     public function creator()
     {

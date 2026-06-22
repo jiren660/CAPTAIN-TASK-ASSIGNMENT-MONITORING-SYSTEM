@@ -12,7 +12,9 @@ class ProjectController extends Controller
     {
         $workspaceId = session('active_workspace_id');
         $spaces = Space::where('workspace_id', $workspaceId)->with('projects')->get();
-        return view('projects.index', compact('spaces'));
+        // Projects not assigned to any space but belonging to this workspace
+        $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
+        return view('projects.index', compact('spaces', 'standaloneProjects'));
     }
 
     public function create()
@@ -25,13 +27,14 @@ class ProjectController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'space_id' => 'required|exists:spaces,id',
+            'space_id' => 'nullable|exists:spaces,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
 
         Project::create([
-            'space_id' => $request->space_id,
+            'workspace_id' => session('active_workspace_id'),
+            'space_id' => $request->space_id ?: null,
             'name' => $request->name,
             'description' => $request->description,
             'created_by' => auth()->id(),

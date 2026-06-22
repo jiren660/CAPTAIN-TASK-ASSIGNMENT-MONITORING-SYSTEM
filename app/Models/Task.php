@@ -15,6 +15,7 @@ class Task extends Model
         'status', 'priority', 'creator_id', 'start_date', 'due_date',
         'estimated_minutes', 'actual_minutes_spent', 'recurrence_rule',
     ];
+    // project_id is nullable — tasks can be standalone (not linked to a project)
 
     protected $casts = [
         'start_date' => 'datetime',
