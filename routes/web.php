@@ -76,12 +76,14 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::resource('tasks', \App\Http\Controllers\TaskController::class);
     Route::patch('/tasks/{task}/status', [\App\Http\Controllers\TaskController::class, 'updateStatus'])->name('tasks.status');
     Route::patch('/tasks/{task}/field', [\App\Http\Controllers\TaskController::class, 'updateField'])->name('tasks.updateField');
+    Route::patch('/tasks/{task}/assignees', [\App\Http\Controllers\TaskController::class, 'updateAssignees'])->name('tasks.assignees');
     Route::post('/tasks/{task}/comments', [\App\Http\Controllers\TaskController::class, 'storeComment'])->name('tasks.comments.store');
     Route::patch('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'updateComment'])->name('tasks.comments.update');
     Route::delete('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'destroyComment'])->name('tasks.comments.destroy');
+    Route::patch('/comments/{comment}/pin', [\App\Http\Controllers\TaskController::class, 'togglePinComment'])->name('tasks.comments.pin');
 
     // Project Management
-    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
+    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'show', 'update', 'destroy']);
 
     // Timesheet / Calendar
     Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');

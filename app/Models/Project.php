@@ -9,7 +9,12 @@ class Project extends Model
 {
     use HasHashid;
 
-    protected $fillable = ['space_id', 'name', 'description', 'status'];
+    protected $fillable = ['space_id', 'name', 'description', 'status', 'created_by'];
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 
     public function space()
     {

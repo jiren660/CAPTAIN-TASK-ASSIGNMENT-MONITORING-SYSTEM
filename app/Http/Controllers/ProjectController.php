@@ -34,9 +34,26 @@ class ProjectController extends Controller
             'space_id' => $request->space_id,
             'name' => $request->name,
             'description' => $request->description,
+            'created_by' => auth()->id(),
         ]);
 
         return redirect()->route('projects.index')->with('success', 'Project created successfully!');
+    }
+
+    public function show(Project $project)
+    {
+        $project->load(['creator', 'tasks.assignees', 'tasks.comments.user']);
+        
+        $totalTasks = $project->tasks->count();
+        $completedTasks = $project->tasks->where('status', 'Done')->count();
+        $progressPercentage = $totalTasks > 0 ? round(($completedTasks / $totalTasks) * 100) : 0;
+
+        // Gather pinned attachments from all tasks in this project
+        $pinnedAttachments = $project->tasks->flatMap(function ($task) {
+            return $task->comments->filter(fn($c) => $c->is_pinned && $c->attachment_path);
+        })->values();
+        
+        return view('projects.show', compact('project', 'progressPercentage', 'totalTasks', 'completedTasks', 'pinnedAttachments'));
     }
 
     public function update(Request $request, Project $project)

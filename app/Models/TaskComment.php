@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TaskComment extends Model
 {
-    protected $fillable = ['task_id', 'parent_id', 'user_id', 'content', 'attachment_path', 'attachment_name'];
+    protected $fillable = ['task_id', 'parent_id', 'user_id', 'content', 'attachment_path', 'attachment_name', 'is_pinned'];
 
     public function task()
     {

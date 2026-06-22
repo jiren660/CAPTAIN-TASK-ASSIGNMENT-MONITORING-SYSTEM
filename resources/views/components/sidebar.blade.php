@@ -34,7 +34,7 @@
                             @endforeach
                         </div>
                         <div class="border-t border-slate-100 p-1">
-                            <button type="button" @click="$dispatch('open-workspace-setup-modal'); document.getElementById('workspace-dropdown-menu').classList.add('hidden');" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
+                            <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-workspace-setup-modal')); document.getElementById('workspace-dropdown-menu').classList.add('hidden');" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
                                 <i class='bx bx-plus-circle text-lg'></i> Join / Create
                             </button>
                         </div>

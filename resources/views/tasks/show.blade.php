@@ -63,8 +63,14 @@
 
     {{-- ── Back + Actions ──────────────────────────────────────────────── --}}
     <div class="flex items-center justify-between">
-        <a href="{{ route('tasks.index') }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
-            <i class='bx bx-arrow-back text-lg'></i> Back to Tasks
+        @php
+            $backUrl = url()->previous();
+            if ($backUrl === url()->current() || str_contains($backUrl, route('tasks.show', $task))) {
+                $backUrl = $task->project_id ? route('projects.show', $task->project_id) : route('tasks.index');
+            }
+        @endphp
+        <a href="{{ $backUrl }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+            <i class='bx bx-arrow-back text-lg'></i> Back
         </a>
         <div x-data="{ confirmDeleteOpen: false }" class="flex items-center gap-2">
             <a href="{{ route('tasks.edit', $task) }}" class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition-colors">
@@ -183,6 +189,113 @@
                     @endforeach
                 </form>
             </div>
+
+            {{-- ── Pinned Files ──────────────────────────────────────── --}}
+            @if($pinnedAttachments->count())
+            <div class="bg-white rounded-2xl border border-yellow-200 shadow-sm overflow-hidden" x-data="{ viewMode: 'grid' }">
+                <div class="px-5 py-4 border-b border-yellow-100 bg-yellow-50/60 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-yellow-100 text-yellow-600 flex items-center justify-center">
+                            <i class='bx bx-pin text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-slate-700">Pinned Files</h3>
+                        <span class="text-[10px] font-black bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">{{ $pinnedAttachments->count() }}</span>
+                    </div>
+                    
+                    {{-- View Toggles --}}
+                    <div class="flex items-center bg-white rounded-lg border border-yellow-200 p-0.5 shadow-sm">
+                        <button type="button" @click="viewMode = 'grid'" 
+                                :class="viewMode === 'grid' ? 'bg-yellow-100 text-yellow-700 shadow-sm' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'"
+                                class="p-1.5 rounded-md transition-all">
+                            <i class='bx bx-grid-alt text-base leading-none block'></i>
+                        </button>
+                        <button type="button" @click="viewMode = 'list'"
+                                :class="viewMode === 'list' ? 'bg-yellow-100 text-yellow-700 shadow-sm' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'"
+                                class="p-1.5 rounded-md transition-all">
+                            <i class='bx bx-list-ul text-base leading-none block'></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-yellow-50/30">
+                    {{-- Grid View --}}
+                    <div x-show="viewMode === 'grid'" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                        @foreach($pinnedAttachments as $patt)
+                            @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
+                            <div class="group relative rounded-xl border border-yellow-200 bg-white shadow-sm hover:shadow-md hover:border-yellow-300 transition-all flex flex-col overflow-hidden h-full">
+                                {{-- Thumbnail Area --}}
+                                <div class="aspect-square bg-slate-50 border-b border-slate-100 flex items-center justify-center relative cursor-pointer"
+                                     @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: {{ $pIsImg ? 'true' : 'false' }} })">
+                                    @if($pIsImg)
+                                        <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                    @else
+                                        <i class='bx bx-file text-4xl text-yellow-400'></i>
+                                    @endif
+                                    
+                                    {{-- Hover Overlay --}}
+                                    <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                        <i class='bx bx-show text-white text-2xl drop-shadow-md'></i>
+                                    </div>
+
+                                    {{-- Overlay Actions --}}
+                                    <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <a href="{{ $patt->attachment_path }}" download @click.stop class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-slate-700 hover:text-indigo-600 hover:bg-white transition-colors shadow-sm" title="Download">
+                                            <i class='bx bx-download text-sm leading-none block'></i>
+                                        </a>
+                                        <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" @click.stop title="Unpin" class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-yellow-600 hover:text-yellow-700 hover:bg-white transition-colors shadow-sm">
+                                                <i class='bx bxs-pin text-sm leading-none block'></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                {{-- Meta Info --}}
+                                <div class="p-3 flex flex-col gap-0.5">
+                                    <div class="text-xs font-bold text-slate-800 truncate" title="{{ $patt->attachment_name }}">{{ $patt->attachment_name }}</div>
+                                    <div class="text-[10px] text-slate-400 font-medium truncate">{{ $patt->user->first_name ?? 'User' }} · {{ $patt->created_at->format('M d') }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- List View --}}
+                    <div x-show="viewMode === 'list'" class="bg-white border border-yellow-200 rounded-xl overflow-hidden divide-y divide-yellow-50">
+                        @foreach($pinnedAttachments as $patt)
+                            @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
+                            <div class="flex items-center gap-4 px-5 py-3 hover:bg-yellow-50/60 transition-colors group">
+                                @if($pIsImg)
+                                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-yellow-200 cursor-pointer"
+                                         @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: true })">
+                                        <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                    </div>
+                                @else
+                                    <div class="w-10 h-10 rounded-lg bg-yellow-50 text-yellow-500 flex items-center justify-center shrink-0 border border-yellow-200 cursor-pointer"
+                                         @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: false })">
+                                        <i class='bx bx-file text-xl'></i>
+                                    </div>
+                                @endif
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-bold text-slate-700 truncate">{{ $patt->attachment_name }}</div>
+                                    <div class="text-xs text-slate-400 font-medium mt-0.5">{{ $patt->user->first_name ?? '' }} · {{ $patt->created_at->diffForHumans() }}</div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <a href="{{ $patt->attachment_path }}" download class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition-colors">
+                                        <i class='bx bx-download text-lg'></i>
+                                    </a>
+                                    <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
+                                        @csrf @method('PATCH')
+                                        <button type="submit" title="Unpin" class="w-8 h-8 rounded-full flex items-center justify-center bg-yellow-50 text-yellow-500 hover:text-white hover:bg-yellow-500 border border-yellow-200 transition-colors cursor-pointer">
+                                            <i class='bx bxs-pin text-lg'></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            @endif
 
             {{-- ── Subtasks ─────────────────────────────────────────── --}}
             @if($task->subtasks->count())
@@ -449,6 +562,16 @@
                                             Delete
                                         </button>
                                     @endif
+                                    @if($comment->attachment_path)
+                                        <span>·</span>
+                                        <form method="POST" action="{{ route('tasks.comments.pin', $comment) }}" class="inline">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" class="{{ $comment->is_pinned ? 'text-yellow-500 hover:text-slate-400' : 'hover:text-yellow-500 text-slate-400' }} transition-colors focus:outline-none cursor-pointer flex items-center gap-0.5">
+                                                <i class='bx {{ $comment->is_pinned ? "bxs-pin" : "bx-pin" }} text-sm'></i>
+                                                {{ $comment->is_pinned ? 'Unpin' : 'Pin' }}
+                                            </button>
+                                        </form>
+                                    @endif
                                     <span>·</span>
                                     <span class="text-slate-400 font-normal">{{ $comment->created_at->diffForHumans() }}</span>
                                 </div>
@@ -678,8 +801,15 @@
             </div>
 
             {{-- Assignees --}}
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                <h3 class="font-extrabold text-sm text-slate-700 mb-3">Assignees</h3>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5" x-data="{ assigneeModalOpen: false }">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-extrabold text-sm text-slate-700">Assignees</h3>
+                    <button type="button" @click="assigneeModalOpen = true"
+                            class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors">
+                        <i class='bx bx-user-plus text-sm'></i> Assign
+                    </button>
+                </div>
+
                 @forelse($task->assignees as $assignee)
                 <div class="flex items-center gap-2.5 mb-2.5 last:mb-0">
                     <img src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=56" class="w-8 h-8 rounded-full" alt="">
@@ -691,6 +821,94 @@
                 @empty
                 <p class="text-sm text-slate-400 font-medium">No assignees yet.</p>
                 @endforelse
+
+                {{-- Assignee Modal --}}
+                <template x-teleport="body">
+                    <div x-show="assigneeModalOpen"
+                         class="relative z-[150]"
+                         role="dialog" aria-modal="true"
+                         @keydown.escape.window="assigneeModalOpen = false"
+                         x-cloak>
+                        {{-- Backdrop --}}
+                        <div x-show="assigneeModalOpen"
+                             x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                             x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                             class="fixed inset-0 bg-slate-900/50"></div>
+
+                        {{-- Panel --}}
+                        <div class="fixed inset-0 z-[150] flex items-center justify-center p-4">
+                            <div x-show="assigneeModalOpen"
+                                 @click.away="assigneeModalOpen = false"
+                                 x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95 translate-y-2" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                 x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100 translate-y-0" x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                                 class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200"
+                                 x-data="{
+                                     search: '',
+                                     get filtered() {
+                                         if (!this.search.trim()) return window._assigneeMembers;
+                                         const q = this.search.toLowerCase();
+                                         return window._assigneeMembers.filter(m =>
+                                             (m.first_name + ' ' + m.last_name).toLowerCase().includes(q) ||
+                                             m.email.toLowerCase().includes(q)
+                                         );
+                                     }
+                                 }">
+                                {{-- Header --}}
+                                <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/60">
+                                    <h3 class="font-extrabold text-slate-800 text-base">Add Assignees</h3>
+                                    <button type="button" @click="assigneeModalOpen = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                                        <i class='bx bx-x text-2xl'></i>
+                                    </button>
+                                </div>
+
+                                {{-- Search --}}
+                                <div class="px-5 py-3 border-b border-slate-100">
+                                    <div class="relative">
+                                        <i class='bx bx-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg'></i>
+                                        <input type="text" x-model="search" placeholder="Search people..."
+                                               class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                                    </div>
+                                </div>
+
+                                {{-- Member list --}}
+                                <form method="POST" action="{{ route('tasks.assignees', $task) }}">
+                                    @csrf @method('PATCH')
+                                    <div class="max-h-64 overflow-y-auto divide-y divide-slate-50 px-2 py-2">
+                                        <template x-for="member in filtered" :key="member.id">
+                                            <label class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-indigo-50 cursor-pointer transition-colors group">
+                                                <input type="checkbox"
+                                                       :name="'assignees[]'"
+                                                       :value="member.id"
+                                                       :checked="window._currentAssigneeIds.includes(member.id)"
+                                                       class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                                <img :src="'https://ui-avatars.com/api/?name=' + encodeURIComponent(member.first_name + '+' + member.last_name) + '&background=e0e7ff&color=4f46e5&size=56'"
+                                                     class="w-8 h-8 rounded-full shrink-0" alt="">
+                                                <div class="min-w-0">
+                                                    <div class="text-sm font-bold text-slate-800 group-hover:text-indigo-700 transition-colors truncate" x-text="member.first_name + ' ' + member.last_name"></div>
+                                                    <div class="text-xs text-slate-400 font-medium truncate" x-text="member.email"></div>
+                                                </div>
+                                            </label>
+                                        </template>
+                                        <template x-if="filtered.length === 0">
+                                            <div class="py-8 text-center text-sm text-slate-400 font-medium">
+                                                <i class='bx bx-search-alt text-2xl block mb-1 text-slate-300'></i>
+                                                No people found.
+                                            </div>
+                                        </template>
+                                    </div>
+                                    <div class="px-5 py-4 border-t border-slate-100 bg-slate-50/60 flex justify-end gap-3">
+                                        <button type="button" @click="assigneeModalOpen = false"
+                                                class="px-4 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors text-sm">Cancel</button>
+                                        <button type="submit"
+                                                class="px-5 py-2 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors text-sm flex items-center gap-1.5">
+                                            <i class='bx bx-check text-base'></i> Save
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </template>
             </div>
 
             {{-- Tags --}}
@@ -706,6 +924,126 @@
                 </div>
             </div>
             @endif
+
+            {{-- ── Media & Files ──────────────────────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden" x-data="{ activeTab: 'all' }">
+                <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
+                            <i class='bx bx-file text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-slate-700">Media &amp; Files</h3>
+                        <span class="text-[10px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">{{ $allAttachments->count() }}</span>
+                    </div>
+                </div>
+
+                {{-- Tabs --}}
+                <div class="flex border-b border-slate-100">
+                    <button type="button" @click="activeTab = 'all'"
+                            :class="activeTab === 'all' ? 'border-b-2 border-indigo-500 text-indigo-600 bg-indigo-50/50' : 'text-slate-500 hover:text-slate-700'"
+                            class="flex-1 py-2.5 text-xs font-extrabold transition-colors">
+                        All Files
+                    </button>
+                    <button type="button" @click="activeTab = 'media'"
+                            :class="activeTab === 'media' ? 'border-b-2 border-indigo-500 text-indigo-600 bg-indigo-50/50' : 'text-slate-500 hover:text-slate-700'"
+                            class="flex-1 py-2.5 text-xs font-extrabold transition-colors">
+                        Media
+                    </button>
+                    <button type="button" @click="activeTab = 'pinned'"
+                            :class="activeTab === 'pinned' ? 'border-b-2 border-indigo-500 text-indigo-600 bg-indigo-50/50' : 'text-slate-500 hover:text-slate-700'"
+                            class="flex-1 py-2.5 text-xs font-extrabold transition-colors">
+                        Pinned
+                    </button>
+                </div>
+
+                <div class="p-4 max-h-72 overflow-y-auto">
+                    @php
+                        $imageExts = ['png','jpg','jpeg','gif','svg','webp'];
+                        $mediaAttachments = $allAttachments->filter(fn($a) => in_array(strtolower(pathinfo($a->attachment_path, PATHINFO_EXTENSION)), $imageExts));
+                    @endphp
+
+                    {{-- All tab --}}
+                    <div x-show="activeTab === 'all'">
+                        @forelse($allAttachments as $att)
+                            @php $ext = strtolower(pathinfo($att->attachment_path, PATHINFO_EXTENSION)); $isImg = in_array($ext, $imageExts); @endphp
+                            <div class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors group cursor-pointer mb-1 last:mb-0"
+                                 @click="$dispatch('open-preview', { url: '{{ $att->attachment_path }}', name: '{{ addslashes($att->attachment_name) }}', isImage: {{ $isImg ? 'true' : 'false' }} })">
+                                @if($isImg)
+                                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
+                                        <img src="{{ $att->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                    </div>
+                                @else
+                                    <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-100">
+                                        <i class='bx bx-file text-xl'></i>
+                                    </div>
+                                @endif
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-xs font-bold text-slate-700 truncate group-hover:text-indigo-600 transition-colors">{{ $att->attachment_name }}</div>
+                                    <div class="text-[10px] text-slate-400 font-medium mt-0.5">{{ $att->user->first_name ?? '' }} · {{ $att->created_at->diffForHumans() }}</div>
+                                </div>
+                                <a href="{{ $att->attachment_path }}" download @click.stop class="text-slate-300 hover:text-indigo-500 transition-colors shrink-0">
+                                    <i class='bx bx-download text-lg'></i>
+                                </a>
+                            </div>
+                        @empty
+                            <div class="py-8 text-center">
+                                <i class='bx bx-folder-open text-3xl text-slate-200 block mb-2'></i>
+                                <p class="text-xs text-slate-400 font-medium">No files yet.</p>
+                            </div>
+                        @endforelse
+                    </div>
+
+                    {{-- Media tab --}}
+                    <div x-show="activeTab === 'media'">
+                        @if($mediaAttachments->count())
+                            <div class="grid grid-cols-2 gap-2">
+                                @foreach($mediaAttachments as $att)
+                                    <div class="rounded-xl overflow-hidden border border-slate-200 shadow-sm cursor-pointer group relative aspect-square bg-slate-100"
+                                         @click="$dispatch('open-preview', { url: '{{ $att->attachment_path }}', name: '{{ addslashes($att->attachment_name) }}', isImage: true })">
+                                        <img src="{{ $att->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                        <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <i class='bx bx-show text-white text-xl'></i>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="py-8 text-center">
+                                <i class='bx bx-image text-3xl text-slate-200 block mb-2'></i>
+                                <p class="text-xs text-slate-400 font-medium">No images yet.</p>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Pinned tab --}}
+                    <div x-show="activeTab === 'pinned'">
+                        @if($pinnedAttachments->count())
+                            @foreach($pinnedAttachments as $att)
+                                @php $ext2 = strtolower(pathinfo($att->attachment_path, PATHINFO_EXTENSION)); $isImg2 = in_array($ext2, $imageExts); @endphp
+                                <div class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-yellow-50 border border-yellow-100 bg-yellow-50/50 transition-colors group cursor-pointer mb-2 last:mb-0"
+                                     @click="$dispatch('open-preview', { url: '{{ $att->attachment_path }}', name: '{{ addslashes($att->attachment_name) }}', isImage: {{ $isImg2 ? 'true' : 'false' }} })">
+                                    <div class="w-8 h-8 rounded-lg bg-yellow-100 text-yellow-600 flex items-center justify-center shrink-0">
+                                        <i class='bx bx-pin text-base'></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-bold text-slate-700 truncate group-hover:text-yellow-700 transition-colors">{{ $att->attachment_name }}</div>
+                                        <div class="text-[10px] text-slate-400 font-medium mt-0.5">{{ $att->user->first_name ?? '' }} · Pinned</div>
+                                    </div>
+                                    <a href="{{ $att->attachment_path }}" download @click.stop class="text-slate-300 hover:text-yellow-500 transition-colors shrink-0">
+                                        <i class='bx bx-download text-lg'></i>
+                                    </a>
+                                </div>
+                            @endforeach
+                        @else
+                            <div class="py-8 text-center">
+                                <i class='bx bx-pin text-3xl text-slate-200 block mb-2'></i>
+                                <p class="text-xs text-slate-400 font-medium">No pinned files yet.</p>
+                                <p class="text-[10px] text-slate-300 mt-1">Click "Pin" below any comment with an attachment.</p>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
         </div>
 
     </div>
@@ -874,7 +1212,19 @@
     </div>
 </div>
 
+@php
+    $mappedMembers = $members->map(fn($m) => [
+        'id' => $m->id, 
+        'first_name' => $m->first_name, 
+        'last_name' => $m->last_name, 
+        'email' => $m->email
+    ]);
+@endphp
 <script>
+    // Data for assignee modal
+    window._assigneeMembers = @json($mappedMembers);
+    window._currentAssigneeIds = @json($task->assignees->pluck('id'));
+
     let quill;
     document.addEventListener('DOMContentLoaded', () => {
         quill = new Quill('#editor-container', {

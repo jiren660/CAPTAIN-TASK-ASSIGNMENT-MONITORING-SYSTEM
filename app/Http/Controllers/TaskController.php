@@ -156,11 +156,39 @@ class TaskController extends Controller
      */
     public function show(Task $task)
     {
-        $task->load(['project.space', 'creator', 'assignees', 'subtasks.assignees', 'comments.user', 'tags']);
+        $task->load([
+            'project.space', 'creator', 'assignees',
+            'subtasks.assignees',
+            'comments.user', 'comments.replies.user',
+            'tags'
+        ]);
         $workspaceId = session('active_workspace_id');
         $members     = $this->getAssignableMembers(Workspace::findOrFail($workspaceId), Auth::user());
 
-        return view('tasks.show', compact('task', 'members'));
+        // Gather all attachments from comments (including replies) for Media & Files section
+        $allAttachments = $task->comments
+            ->flatMap(fn($c) => collect([$c])->merge($c->replies))
+            ->filter(fn($c) => $c->attachment_path)
+            ->values();
+
+        $pinnedAttachments = $allAttachments->filter(fn($c) => $c->is_pinned)->values();
+
+        return view('tasks.show', compact('task', 'members', 'allAttachments', 'pinnedAttachments'));
+    }
+
+    /**
+     * Update task assignees directly from the task detail page.
+     */
+    public function updateAssignees(Request $request, Task $task)
+    {
+        $request->validate([
+            'assignees'   => 'nullable|array',
+            'assignees.*' => 'exists:users,id',
+        ]);
+
+        $task->assignees()->sync($request->input('assignees', []));
+
+        return back()->with('success', 'Assignees updated successfully.');
     }
 
     /**
@@ -255,7 +283,7 @@ class TaskController extends Controller
     public function storeComment(Request $request, Task $task)
     {
         $request->validate([
-            'content' => 'required|string|max:5000',
+            'content' => 'required|string',
             'attachment' => 'nullable|file|max:10240', // Max 10MB
             'parent_id' => 'nullable|exists:task_comments,id',
         ]);
@@ -287,7 +315,7 @@ class TaskController extends Controller
         }
 
         $request->validate([
-            'content' => 'required|string|max:5000',
+            'content' => 'required|string',
             'attachment' => 'nullable|file|max:10240', // Max 10MB
             'delete_attachment' => 'nullable|boolean',
         ]);
@@ -322,6 +350,15 @@ class TaskController extends Controller
         $comment->update($commentData);
 
         return back()->with('success', 'Comment updated successfully.');
+    }
+
+    /**
+     * Toggle pin status on a comment attachment.
+     */
+    public function togglePinComment(\App\Models\TaskComment $comment)
+    {
+        $comment->update(['is_pinned' => !$comment->is_pinned]);
+        return back()->with('success', $comment->is_pinned ? 'File pinned.' : 'File unpinned.');
     }
 
     /**

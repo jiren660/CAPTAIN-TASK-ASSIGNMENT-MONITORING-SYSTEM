@@ -53,7 +53,8 @@
 
                     <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                         @foreach($space->projects as $project)
-                            <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+                            <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer"
+                                 onclick="window.location='{{ route('projects.show', $project) }}'">
                                 {{-- Background Glow --}}
                                 <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
                                 
@@ -62,7 +63,7 @@
                                         <div class="w-12 h-12 rounded-xl bg-slate-50 text-slate-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100 group-hover:border-indigo-500">
                                             <i class='bx bx-folder'></i>
                                         </div>
-                                        <div class="relative" x-data="{ open: false }">
+                                        <div class="relative" x-data="{ open: false }" @click.stop>
                                             <button @click="open = !open" @click.away="open = false" type="button" 
                                                     class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer focus:outline-none" 
                                                     title="Project Actions">
@@ -91,7 +92,9 @@
                                         </div>
                                     </div>
                                     
-                                    <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-indigo-600 transition-colors">{{ $project->name }}</h4>
+                                    <div class="block mb-2">
+                                        <h4 class="font-black text-lg text-slate-800 group-hover:text-indigo-600 transition-colors">{{ $project->name }}</h4>
+                                    </div>
                                     <p class="text-sm font-medium text-slate-500 line-clamp-2 min-h-[40px]">
                                         {{ $project->description ?: 'No description provided for this project.' }}
                                     </p>
@@ -101,9 +104,9 @@
                                             <i class='bx bx-task text-base text-slate-300'></i>
                                             <span>{{ $project->tasks()->count() }} Tasks</span>
                                         </div>
-                                        <a href="{{ route('tasks.index', ['space' => $space->id]) }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
-                                            View Tasks <i class='bx bx-right-arrow-alt text-sm'></i>
-                                        </a>
+                                        <span class="text-xs font-bold text-indigo-600 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
+                                            View Project <i class='bx bx-right-arrow-alt text-sm'></i>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
