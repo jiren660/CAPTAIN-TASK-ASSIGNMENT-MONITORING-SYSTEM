@@ -96,24 +96,6 @@ class SpaceController extends Controller
         return back()->with('success', 'Space updated successfully.');
     }
 
-    public function destroy(Space $space)
-    {
-        $workspace = $this->getActiveWorkspace();
-
-        if ($workspace->pivot->workspace_role !== 'owner') {
-            abort(403, 'Only workspace owners can delete spaces.');
-        }
-
-        if ($space->workspace_id !== $workspace->id) {
-            abort(403);
-        }
-
-        $name = $space->name;
-        $space->delete();
-
-        return redirect()->route('spaces.index')->with('success', 'Space "' . $name . '" deleted successfully.');
-    }
-
     public function addMember(Request $request, Space $space)
     {
         $workspace = $this->getActiveWorkspace();
