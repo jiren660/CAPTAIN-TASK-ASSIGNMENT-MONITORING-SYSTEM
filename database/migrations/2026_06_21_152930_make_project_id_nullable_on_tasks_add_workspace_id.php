@@ -13,7 +13,9 @@ return new class extends Migration
             $table->foreignId('project_id')->nullable()->change();
 
             // Add workspace_id so standalone tasks know which workspace they belong to
-            $table->foreignId('workspace_id')->nullable()->after('project_id')->constrained('workspaces')->nullOnDelete();
+            if (!Schema::hasColumn('tasks', 'workspace_id')) {
+                $table->foreignId('workspace_id')->nullable()->after('project_id')->constrained('workspaces')->nullOnDelete();
+            }
         });
     }
 
