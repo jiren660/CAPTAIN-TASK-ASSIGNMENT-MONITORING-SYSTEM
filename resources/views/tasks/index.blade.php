@@ -120,7 +120,11 @@
                     </span>
                     @endif
                     <span class="text-[11px] font-bold text-slate-400 truncate">
-                        {{ $task->project->space->name }} › {{ $task->project->name }}
+                        @if($task->project)
+                            {{ $task->project->space->name ?? 'No Space' }} › {{ $task->project->name }}
+                        @else
+                            <span class="italic text-slate-300">Standalone Task</span>
+                        @endif
                     </span>
                 </div>
             </div>

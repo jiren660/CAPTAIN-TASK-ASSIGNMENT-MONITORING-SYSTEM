@@ -30,7 +30,11 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 {{-- Breadcrumb --}}
                 <p class="text-xs font-bold text-slate-400 mb-3">
-                    {{ $task->project->space->name }} › {{ $task->project->name }}
+                    @if($task->project)
+                        {{ $task->project->space->name ?? 'No Space' }} › {{ $task->project->name }}
+                    @else
+                        <span class="italic">Standalone Task</span>
+                    @endif
                 </p>
 
                 {{-- Title --}}

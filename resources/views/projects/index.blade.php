@@ -101,7 +101,7 @@
         @endforelse
 
         {{-- Show empty state if there are spaces but none have projects --}}
-        @if($spaces->count() > 0 && $spaces->sum(fn($s) => $s->projects->count()) === 0)
+        @if($spaces->count() > 0 && $spaces->sum(fn($s) => $s->projects->count()) === 0 && $standaloneProjects->isEmpty())
             <div class="py-24 text-center px-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
                 <div class="w-24 h-24 rounded-full bg-indigo-50 text-indigo-200 flex items-center justify-center text-5xl mx-auto mb-6">
                     <i class='bx bx-folder-plus'></i>
@@ -111,6 +111,51 @@
                 <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-2 mt-8 px-6 py-3 bg-indigo-600 text-white rounded-2xl text-sm font-bold hover:bg-indigo-700 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
                     <i class='bx bx-plus text-lg'></i> Create Project
                 </a>
+            </div>
+        @endif
+
+        {{-- ── Standalone Projects (no space) ─────────────────────────────── --}}
+        @if($standaloneProjects->isNotEmpty())
+            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="px-8 py-5 border-b border-slate-100 bg-slate-50/80 backdrop-blur-sm flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shadow-sm">
+                            <i class='bx bx-folder'></i>
+                        </div>
+                        <div>
+                            <h3 class="font-black text-lg text-slate-800">Standalone Projects</h3>
+                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">{{ $standaloneProjects->count() }} Project{{ $standaloneProjects->count() !== 1 ? 's' : '' }} · Not assigned to any space</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
+                    @foreach($standaloneProjects as $project)
+                        <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
+                            <div class="relative z-10">
+                                <div class="flex justify-between items-start mb-4">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-50 text-amber-500 group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100">
+                                        <i class='bx bx-folder'></i>
+                                    </div>
+                                </div>
+                                <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{{ $project->name }}</h4>
+                                <p class="text-sm font-medium text-slate-500 line-clamp-2 min-h-[40px]">
+                                    {{ $project->description ?: 'No description provided for this project.' }}
+                                </p>
+                                <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
+                                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
+                                        <i class='bx bx-task text-base text-slate-300'></i>
+                                        <span>{{ $project->tasks()->count() }} Tasks</span>
+                                    </div>
+                                    <a href="{{ route('tasks.index') }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
+                                        View Tasks <i class='bx bx-right-arrow-alt text-sm'></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         @endif
     </div>

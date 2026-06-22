@@ -238,6 +238,23 @@
                                 document.title = doc.title;
                                 window.history.pushState({}, '', url);
                                 pjaxContainer.classList.remove('page-fade-out');
+
+                                // Re-execute any <script> tags injected via innerHTML
+                                // (browsers intentionally do not run scripts set via innerHTML)
+                                pjaxContainer.querySelectorAll('script').forEach(oldScript => {
+                                    const newScript = document.createElement('script');
+                                    // Copy all attributes (type, src, etc.)
+                                    Array.from(oldScript.attributes).forEach(attr => {
+                                        newScript.setAttribute(attr.name, attr.value);
+                                    });
+                                    newScript.textContent = oldScript.textContent;
+                                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                                });
+
+                                // Re-initialize Alpine.js on the new subtree
+                                if (window.Alpine) {
+                                    Alpine.initTree(pjaxContainer);
+                                }
                             }, 250);
                         } else {
                             window.location.href = url;

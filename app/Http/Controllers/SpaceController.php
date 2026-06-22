@@ -165,4 +165,42 @@ class SpaceController extends Controller
 
         return back()->with('success', 'Member removed from space.');
     }
+
+    public function destroy(Request $request, Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403, 'Unauthorized.');
+        }
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can delete spaces.');
+        }
+
+        // Confirmation: owner must type the exact space name
+        $request->validate([
+            'confirm_name' => 'required|string',
+        ]);
+
+        if ($request->confirm_name !== $space->name) {
+            return back()->withErrors(['confirm_name' => 'The space name you entered does not match. Please type the exact name to confirm deletion.']);
+        }
+
+        // Demote all space members to 'guest' in the workspace
+        $spaceUserIds = $space->members()->pluck('users.id');
+        foreach ($spaceUserIds as $userId) {
+            // Don't demote the workspace owner
+            $workspaceUser = $workspace->users()->where('users.id', $userId)->first();
+            if ($workspaceUser && $workspaceUser->pivot->workspace_role !== 'owner') {
+                $workspace->users()->updateExistingPivot($userId, ['workspace_role' => 'guest']);
+            }
+        }
+
+        $spaceName = $space->name;
+        $space->delete();
+
+        return redirect()->route('spaces.index')
+                         ->with('success', 'Space "' . $spaceName . '" has been deleted. All members have been moved to Guest.');
+    }
 }

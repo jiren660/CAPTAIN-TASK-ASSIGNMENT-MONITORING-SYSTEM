@@ -10,10 +10,11 @@ class Task extends Model
     use HasHashid;
 
     protected $fillable = [
-        'project_id', 'parent_task_id', 'title', 'description',
+        'workspace_id', 'project_id', 'parent_task_id', 'title', 'description',
         'status', 'priority', 'creator_id', 'start_date', 'due_date',
         'estimated_minutes', 'actual_minutes_spent', 'recurrence_rule',
     ];
+    // project_id is nullable — tasks can be standalone (not linked to a project)
 
     protected $casts = [
         'start_date' => 'datetime',
