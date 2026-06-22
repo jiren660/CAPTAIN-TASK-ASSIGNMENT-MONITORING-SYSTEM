@@ -351,15 +351,28 @@
                 <div class="p-6">
                     <form method="POST" action="{{ route('workspace.settings.update', $workspace) }}">
                         @csrf
-                        <div class="flex items-start justify-between gap-4">
-                            <div>
-                                <h4 class="text-sm font-bold text-slate-800">Allow Space Admins to Manage Members</h4>
-                                <p class="text-xs text-slate-500 font-medium mt-1">When enabled, Space Admins can add and remove members from their assigned spaces. Workspace Owner always retains full control.</p>
+                        <div class="space-y-6">
+                            <div class="flex items-start justify-between gap-4">
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">Allow Space Admins to Manage Members</h4>
+                                    <p class="text-xs text-slate-500 font-medium mt-1">When enabled, Space Admins can add and remove members from their assigned spaces. Workspace Owner always retains full control.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 mt-0.5">
+                                    <input type="checkbox" name="allow_space_admin_add_members" value="1" class="sr-only peer" {{ $workspace->allow_space_admin_add_members ? 'checked' : '' }} onchange="this.form.submit()">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
                             </div>
-                            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 mt-0.5">
-                                <input type="checkbox" name="allow_space_admin_add_members" value="1" class="sr-only peer" {{ $workspace->allow_space_admin_add_members ? 'checked' : '' }} onchange="this.form.submit()">
-                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                            </label>
+
+                            <div class="flex items-start justify-between gap-4 border-t border-slate-100 pt-5">
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">Allow Space Admins to Upgrade Guests</h4>
+                                    <p class="text-xs text-slate-500 font-medium mt-1">When enabled, Space Admins can add guest users to their spaces, promoting them to full space members.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 mt-0.5">
+                                    <input type="checkbox" name="allow_space_admin_add_guests" value="1" class="sr-only peer" {{ $workspace->allow_space_admin_add_guests ? 'checked' : '' }} onchange="this.form.submit()">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
                         </div>
                     </form>
                 </div>

@@ -21,7 +21,7 @@ class SpaceController extends Controller
     public function index()
     {
         $workspace = $this->getActiveWorkspace();
-        $spaces = $workspace->spaces()->withCount('members')->get();
+        $spaces = $workspace->spaces()->withCount('members')->with('projects')->get();
 
         return view('spaces.index', compact('workspace', 'spaces'));
     }
@@ -58,14 +58,60 @@ class SpaceController extends Controller
         
         $space->load('members', 'creator');
 
-        $availableMembers = $workspace->users()
+        $isOwner = $workspace->pivot->workspace_role === 'owner';
+        $availableMembersQuery = $workspace->users()
             ->wherePivot('workspace_role', '!=', 'owner')
             ->whereDoesntHave('spaces', function ($q) use ($workspace) {
                 $q->where('workspace_id', $workspace->id);
-            })
-            ->get();
+            });
+
+        if (!$isOwner && !$workspace->allow_space_admin_add_guests) {
+            $availableMembersQuery->wherePivot('workspace_role', '!=', 'guest');
+        }
+
+        $availableMembers = $availableMembersQuery->get();
 
         return view('spaces.show', compact('workspace', 'space', 'availableMembers'));
+    }
+
+    public function update(Request $request, Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can update spaces.');
+        }
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $space->update($data);
+
+        return back()->with('success', 'Space updated successfully.');
+    }
+
+    public function destroy(Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            abort(403, 'Only workspace owners can delete spaces.');
+        }
+
+        if ($space->workspace_id !== $workspace->id) {
+            abort(403);
+        }
+
+        $name = $space->name;
+        $space->delete();
+
+        return redirect()->route('spaces.index')->with('success', 'Space "' . $name . '" deleted successfully.');
     }
 
     public function addMember(Request $request, Space $space)
@@ -76,7 +122,9 @@ class SpaceController extends Controller
             abort(403);
         }
 
-        if ($workspace->pivot->workspace_role !== 'owner') {
+        $isOwner = $workspace->pivot->workspace_role === 'owner';
+
+        if (!$isOwner) {
             if (!$workspace->allow_space_admin_add_members) {
                 abort(403, 'Space Admins are currently not allowed to manage members in this workspace.');
             }
@@ -93,13 +141,26 @@ class SpaceController extends Controller
         ]);
 
         $user = User::findOrFail($request->user_id);
-        if (!$workspace->hasUser($user)) {
+        
+        // Get the target workspace member
+        $workspaceUser = $workspace->users()->where('users.id', $user->id)->first();
+        if (!$workspaceUser) {
             abort(403, 'User is not in this workspace.');
+        }
+
+        $isGuest = $workspaceUser->pivot->workspace_role === 'guest';
+        if ($isGuest && !$isOwner && !$workspace->allow_space_admin_add_guests) {
+            abort(403, 'Space Admins are not allowed to add guests to spaces.');
         }
 
         $space->members()->syncWithoutDetaching([
             $user->id => ['role' => $request->role]
         ]);
+
+        // Upgrade guest to member since they now have space access
+        if ($isGuest) {
+            $workspace->users()->updateExistingPivot($user->id, ['workspace_role' => 'member']);
+        }
 
         return back()->with('success', 'Member added to space successfully.');
     }

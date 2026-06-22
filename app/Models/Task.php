@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Traits\HasHashid;
+use App\Models\Workspace;
 
 class Task extends Model
 {
@@ -22,6 +23,11 @@ class Task extends Model
     ];
 
     // ── Relationships ─────────────────────────────────────────────────────
+    public function workspace()
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+
     public function project()
     {
         return $this->belongsTo(Project::class);

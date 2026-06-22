@@ -19,6 +19,29 @@
     <title>@yield('title', 'Dashboard') | Captain</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        // Global color helpers for status/priority
+        window.getStatusColor = function(status) {
+            const map = {
+                'Done': 'bg-emerald-500 hover:bg-emerald-600 text-white',
+                'In Progress': 'bg-blue-500 hover:bg-blue-600 text-white',
+                'In Review': 'bg-purple-500 hover:bg-purple-600 text-white',
+                'Blocked': 'bg-red-500 hover:bg-red-600 text-white',
+                'To Do': 'bg-slate-400 hover:bg-slate-500 text-white'
+            };
+            return map[status] || 'bg-slate-400 hover:bg-slate-500 text-white';
+        };
+
+        window.getPriorityColor = function(priority) {
+            const map = {
+                'urgent': 'bg-red-500 hover:bg-red-600 text-white',
+                'high': 'bg-orange-400 hover:bg-orange-500 text-white',
+                'medium': 'bg-amber-400 hover:bg-amber-500 text-white',
+                'low': 'bg-sky-400 hover:bg-sky-500 text-white'
+            };
+            return map[priority] || 'bg-slate-300 hover:bg-slate-400 text-white';
+        };
+    </script>
     <style>
         [x-cloak] { display: none !important; }
     </style>
@@ -238,22 +261,18 @@
                                 document.title = doc.title;
                                 window.history.pushState({}, '', url);
                                 pjaxContainer.classList.remove('page-fade-out');
-
-                                // Re-execute any <script> tags injected via innerHTML
-                                // (browsers intentionally do not run scripts set via innerHTML)
-                                pjaxContainer.querySelectorAll('script').forEach(oldScript => {
+                                
+                                // Execute any scripts in the loaded container
+                                pjaxContainer.querySelectorAll('script').forEach(script => {
                                     const newScript = document.createElement('script');
-                                    // Copy all attributes (type, src, etc.)
-                                    Array.from(oldScript.attributes).forEach(attr => {
-                                        newScript.setAttribute(attr.name, attr.value);
-                                    });
-                                    newScript.textContent = oldScript.textContent;
-                                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                                    Array.from(script.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                                    newScript.appendChild(document.createTextNode(script.innerHTML));
+                                    script.parentNode.replaceChild(newScript, script);
                                 });
 
-                                // Re-initialize Alpine.js on the new subtree
-                                if (window.Alpine) {
-                                    Alpine.initTree(pjaxContainer);
+                                // Re-initialize Alpine.js tree for the newly loaded PJAX content
+                                if (window.Alpine && typeof window.Alpine.initTree === 'function') {
+                                    window.Alpine.initTree(pjaxContainer);
                                 }
                             }, 250);
                         } else {

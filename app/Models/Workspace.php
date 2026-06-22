@@ -13,11 +13,12 @@ class Workspace extends Model
 
     protected $fillable = [
         'name', 'slug', 'description', 'type',
-        'join_code', 'allow_space_admin_add_members', 'created_by',
+        'join_code', 'allow_space_admin_add_members', 'allow_space_admin_add_guests', 'created_by',
     ];
 
     protected $casts = [
         'allow_space_admin_add_members' => 'boolean',
+        'allow_space_admin_add_guests' => 'boolean',
     ];
 
     // ── Relationships ────────────────────────────────────────────────────

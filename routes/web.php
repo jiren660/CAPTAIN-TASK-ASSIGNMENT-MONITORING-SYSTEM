@@ -36,9 +36,7 @@ Route::middleware('auth')->group(function () {
 
 // ── Tenant App (requires auth + workspace) ────────────────────────────────────
 Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])->group(function () {
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
     // Workspace member management (owner only)
     Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
@@ -67,6 +65,8 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
         Route::get('/', [\App\Http\Controllers\SpaceController::class, 'index'])->name('index');
         Route::post('/', [\App\Http\Controllers\SpaceController::class, 'store'])->name('store');
         Route::get('/{space}', [\App\Http\Controllers\SpaceController::class, 'show'])->name('show');
+        Route::patch('/{space}', [\App\Http\Controllers\SpaceController::class, 'update'])->name('update');
+        Route::delete('/{space}', [\App\Http\Controllers\SpaceController::class, 'destroy'])->name('destroy');
         Route::post('/{space}/members', [\App\Http\Controllers\SpaceController::class, 'addMember'])->name('members.add');
         Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
         Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
@@ -76,10 +76,16 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     // Task Management
     Route::resource('tasks', \App\Http\Controllers\TaskController::class);
     Route::patch('/tasks/{task}/status', [\App\Http\Controllers\TaskController::class, 'updateStatus'])->name('tasks.status');
+    Route::patch('/tasks/{task}/field', [\App\Http\Controllers\TaskController::class, 'updateField'])->name('tasks.updateField');
     Route::post('/tasks/{task}/comments', [\App\Http\Controllers\TaskController::class, 'storeComment'])->name('tasks.comments.store');
+    Route::patch('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'updateComment'])->name('tasks.comments.update');
+    Route::delete('/comments/{comment}', [\App\Http\Controllers\TaskController::class, 'destroyComment'])->name('tasks.comments.destroy');
 
     // Project Management
-    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store']);
+    Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'update', 'destroy']);
+
+    // Timesheet / Calendar
+    Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');
 });
 
 // ── System Admin ──────────────────────────────────────────────────────────────

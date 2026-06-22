@@ -32,10 +32,10 @@ class AuthController extends Controller
             $request->session()->regenerate();
             
             if (Auth::user()->is_system_admin) {
-                return redirect()->intended('admin/dashboard');
+                return redirect()->route('admin.dashboard');
             }
             
-            return redirect()->intended('dashboard');
+            return redirect()->route('dashboard');
         }
 
         return back()->withErrors([

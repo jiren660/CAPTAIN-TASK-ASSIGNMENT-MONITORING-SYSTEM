@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class TaskComment extends Model
 {
-    protected $fillable = ['task_id', 'user_id', 'content'];
+    protected $fillable = ['task_id', 'parent_id', 'user_id', 'content', 'attachment_path', 'attachment_name'];
 
     public function task()
     {
@@ -16,5 +16,15 @@ class TaskComment extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function parent()
+    {
+        return $this->belongsTo(TaskComment::class, 'parent_id');
+    }
+
+    public function replies()
+    {
+        return $this->hasMany(TaskComment::class, 'parent_id')->oldest();
     }
 }

@@ -119,10 +119,12 @@ class WorkspaceMemberController extends Controller
 
         $request->validate([
             'allow_space_admin_add_members' => 'boolean',
+            'allow_space_admin_add_guests' => 'boolean',
         ]);
 
         $workspace->update([
             'allow_space_admin_add_members' => $request->has('allow_space_admin_add_members'),
+            'allow_space_admin_add_guests' => $request->has('allow_space_admin_add_guests'),
         ]);
 
         return back()->with('success', 'Workspace settings updated.');
