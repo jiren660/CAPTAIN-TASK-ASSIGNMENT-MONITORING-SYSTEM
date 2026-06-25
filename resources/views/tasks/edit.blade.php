@@ -67,7 +67,7 @@
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-1.5">Status</label>
                     <select name="status" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                        @foreach(['To Do','In Progress','In Review','Blocked','Done'] as $st)
+                        @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
                             <option value="{{ $st }}" @selected(old('status', $task->status)===$st)>{{ $st }}</option>
                         @endforeach
                     </select>
@@ -82,17 +82,71 @@
                 </div>
             </div>
 
-            {{-- Dates --}}
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Start Date</label>
-                    <input type="date" name="start_date" value="{{ old('start_date', $task->start_date?->format('Y-m-d')) }}"
-                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5">Due Date</label>
-                    <input type="date" name="due_date" value="{{ old('due_date', $task->due_date?->format('Y-m-d')) }}"
-                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            {{-- Due Date & Time --}}
+            @php
+                $dueHasTime = old('due_time') || ($task->due_date && $task->due_date->format('H:i:s') !== '00:00:00');
+
+                $oldDueHour = '12';
+                $oldDueMin = '00';
+                $oldDuePeriod = 'PM';
+
+                $dueTimeVal = old('due_time', $task->due_date ? $task->due_date->format('H:i') : '');
+                if ($dueTimeVal && preg_match('/^(\d{2}):(\d{2})$/', $dueTimeVal, $matches)) {
+                    $h24 = (int)$matches[1];
+                    $mVal = round((int)$matches[2] / 10) * 10;
+                    if ($mVal >= 60) $mVal = 50;
+                    $oldDueMin = sprintf('%02d', $mVal);
+                    if ($h24 >= 12) {
+                        $oldDuePeriod = 'PM';
+                        $oldDueHour = $h24 > 12 ? sprintf('%02d', $h24 - 12) : '12';
+                    } else {
+                        $oldDuePeriod = 'AM';
+                        $oldDueHour = $h24 === 0 ? '12' : sprintf('%02d', $h24);
+                    }
+                }
+            @endphp
+            <div x-data="{ hasEndTime: {{ $dueHasTime ? 'true' : 'false' }} }">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-sm font-bold text-slate-700" for="due_date">Due Date</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-600 hover:text-indigo-700 select-none">
+                            <input type="checkbox" x-model="hasEndTime" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                            <span>Add Time</span>
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input id="due_date" type="date" name="due_date" value="{{ old('due_date', $task->due_date?->format('Y-m-d')) }}"
+                               class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <div x-show="hasEndTime" x-data="{
+                            hour: '{{ $oldDueHour }}',
+                            minute: '{{ $oldDueMin }}',
+                            period: '{{ $oldDuePeriod }}',
+                            get formattedTime() {
+                                let h = parseInt(this.hour);
+                                if (this.period === 'PM' && h < 12) h += 12;
+                                if (this.period === 'AM' && h === 12) h = 0;
+                                const hrStr = String(h).padStart(2, '0');
+                                return `${hrStr}:${this.minute}`;
+                            }
+                        }" class="flex gap-1 items-center justify-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 sm:py-0 shrink-0 min-w-[165px]" x-transition>
+                            <select x-model="hour" class="bg-transparent border-0 py-1.5 text-sm font-medium focus:ring-0 w-11 focus:outline-none text-slate-700">
+                                @for($h = 1; $h <= 12; $h++)
+                                    <option value="{{ sprintf('%02d', $h) }}">{{ $h }}</option>
+                                @endfor
+                            </select>
+                            <span class="text-slate-400 font-bold">:</span>
+                            <select x-model="minute" class="bg-transparent border-0 py-1.5 text-sm font-medium focus:ring-0 w-12 focus:outline-none text-slate-700">
+                                @for($m = 0; $m <= 50; $m += 10)
+                                    <option value="{{ sprintf('%02d', $m) }}">{{ sprintf('%02d', $m) }}</option>
+                                @endfor
+                            </select>
+                            <select x-model="period" class="bg-transparent border-0 py-1.5 text-sm font-bold focus:ring-0 w-14 focus:outline-none text-slate-700">
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                            <input type="hidden" name="due_time" :value="formattedTime">
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -117,7 +171,7 @@
                             email: '{{ addslashes($member->email) }}',
                             avatar: 'https://ui-avatars.com/api/?name={{ urlencode($member->first_name.'+'.$member->last_name) }}&background=e0e7ff&color=4f46e5&size=56',
                             selected: {{ in_array($member->id, $assignedIds) ? 'true' : 'false' }}
-                        },
+                         },
                         @endforeach
                     ],
                     get filteredMembers() {
@@ -178,4 +232,5 @@
         </form>
     </div>
 </div>
+
 @endsection

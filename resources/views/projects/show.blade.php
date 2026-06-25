@@ -3,232 +3,463 @@
 @section('header_title', 'Project Details')
 
 @section('content')
-<div class="space-y-8 pb-12">
+<div class="max-w-7xl mx-auto space-y-6 pb-12">
     {{-- ── Back Button ────────────────────────────────────────────────── --}}
-    <div class="flex items-center mb-6">
-        <a href="{{ route('projects.index') }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+    <div class="flex items-center">
+        <a href="{{ route('projects.index') }}" data-nav-link class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
             <i class='bx bx-arrow-back text-lg'></i> Back to Projects
         </a>
     </div>
 
     {{-- Premium Hero Header --}}
     <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 p-8 text-white shadow-xl">
+        {{-- Glowing Orbs --}}
         <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"></div>
         <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
         
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest backdrop-blur-md mb-3 border border-white/10">
+                @if($project->space)
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest mb-3 border border-white/10">
                     <i class='bx bx-folder'></i> {{ $project->space->name }}
                 </span>
+                @endif
                 <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
                     {{ $project->name }}
                 </h1>
                 <p class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl">
                     {{ $project->description ?: 'No description provided.' }}
                 </p>
-                <div class="flex items-center gap-2 mt-4 text-sm text-indigo-200 font-bold">
-                    <i class='bx bx-user-circle text-lg'></i>
-                    Created by: {{ $project->creator ? $project->creator->first_name . ' ' . $project->creator->last_name : 'Unknown' }}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Progress Card --}}
-    <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="font-extrabold text-lg text-slate-800 flex items-center gap-2">
-                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl">
-                    <i class='bx bx-chart'></i>
-                </div>
-                Project Progress
-            </h3>
-            <div class="text-2xl font-black text-slate-900 tracking-tight">{{ $progressPercentage }}%</div>
-        </div>
-        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden shadow-inner">
-            <div class="bg-gradient-to-r from-indigo-500 to-purple-500 h-3 rounded-full transition-all duration-1000" style="width: {{ $progressPercentage }}%"></div>
-        </div>
-        <div class="mt-4 flex justify-between text-sm font-bold text-slate-500">
-            <span>{{ $completedTasks }} Completed</span>
-            <span>{{ $totalTasks }} Total Tasks</span>
-        </div>
-    </div>
-
-    {{-- ── Pinned Files ──────────────────────────────────────── --}}
-    @if($pinnedAttachments->count())
-    <div class="bg-white rounded-2xl border border-yellow-200 shadow-sm overflow-hidden mb-8" x-data="{ viewMode: 'grid' }">
-        <div class="px-5 py-4 border-b border-yellow-100 bg-yellow-50/60 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-yellow-100 text-yellow-600 flex items-center justify-center">
-                    <i class='bx bx-pin text-sm'></i>
-                </div>
-                <h3 class="font-extrabold text-sm text-slate-700">Project Pinned Files</h3>
-                <span class="text-[10px] font-black bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">{{ $pinnedAttachments->count() }}</span>
             </div>
             
-            {{-- View Toggles --}}
-            <div class="flex items-center bg-white rounded-lg border border-yellow-200 p-0.5 shadow-sm">
-                <button type="button" @click="viewMode = 'grid'" 
-                        :class="viewMode === 'grid' ? 'bg-yellow-100 text-yellow-700 shadow-sm' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'"
-                        class="p-1.5 rounded-md transition-all">
-                    <i class='bx bx-grid-alt text-base leading-none block'></i>
+            <div class="flex items-center gap-3 shrink-0">
+                @if($project->approval_status !== 'approved')
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border
+                    {{ $project->approval_status === 'pending' ? 'bg-amber-400/20 border-amber-300 text-amber-100' : 'bg-red-400/20 border-red-300 text-red-200' }}">
+                    <i class='bx {{ $project->approval_status === "pending" ? "bx-time-five" : "bx-x-circle" }}'></i>
+                    {{ ucfirst($project->approval_status) }}
+                </span>
+                @endif
+                @if($isOwner)
+                <button type="button"
+                        x-data
+                        @click="$dispatch('open-transfer-ownership', { projectId: '{{ $project->id }}' })"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-sm transition-colors backdrop-blur-sm cursor-pointer">
+                    <i class='bx bx-transfer text-base'></i> Transfer Creator
                 </button>
-                <button type="button" @click="viewMode = 'list'"
-                        :class="viewMode === 'list' ? 'bg-yellow-100 text-yellow-700 shadow-sm' : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'"
-                        class="p-1.5 rounded-md transition-all">
-                    <i class='bx bx-list-ul text-base leading-none block'></i>
-                </button>
-            </div>
-        </div>
-
-        <div class="p-4 bg-yellow-50/30">
-            {{-- Grid View --}}
-            <div x-show="viewMode === 'grid'" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                @foreach($pinnedAttachments as $patt)
-                    @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
-                    <div class="group relative rounded-xl border border-yellow-200 bg-white shadow-sm hover:shadow-md hover:border-yellow-300 transition-all flex flex-col overflow-hidden h-full">
-                        {{-- Thumbnail Area --}}
-                        <div class="aspect-square bg-slate-50 border-b border-slate-100 flex items-center justify-center relative cursor-pointer"
-                             @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: {{ $pIsImg ? 'true' : 'false' }} })">
-                            @if($pIsImg)
-                                <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
-                            @else
-                                <i class='bx bx-file text-4xl text-yellow-400'></i>
-                            @endif
-                            
-                            {{-- Hover Overlay --}}
-                            <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <i class='bx bx-show text-white text-2xl drop-shadow-md'></i>
-                            </div>
-
-                            {{-- Overlay Actions --}}
-                            <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <a href="{{ $patt->attachment_path }}" download @click.stop class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-slate-700 hover:text-indigo-600 hover:bg-white transition-colors shadow-sm" title="Download">
-                                    <i class='bx bx-download text-sm leading-none block'></i>
-                                </a>
-                                <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
-                                    @csrf @method('PATCH')
-                                    <button type="submit" @click.stop title="Unpin" class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-yellow-600 hover:text-yellow-700 hover:bg-white transition-colors shadow-sm">
-                                        <i class='bx bxs-pin text-sm leading-none block'></i>
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                        {{-- Meta Info --}}
-                        <div class="p-3 flex flex-col gap-0.5">
-                            <div class="text-xs font-bold text-slate-800 truncate" title="{{ $patt->attachment_name }}">{{ $patt->attachment_name }}</div>
-                            <div class="text-[10px] text-slate-400 font-medium truncate">{{ $patt->task->title ?? 'Task' }} · {{ $patt->user->first_name ?? 'User' }}</div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-
-            {{-- List View --}}
-            <div x-show="viewMode === 'list'" class="bg-white border border-yellow-200 rounded-xl overflow-hidden divide-y divide-yellow-50">
-                @foreach($pinnedAttachments as $patt)
-                    @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
-                    <div class="flex items-center gap-4 px-5 py-3 hover:bg-yellow-50/60 transition-colors group">
-                        @if($pIsImg)
-                            <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-yellow-200 cursor-pointer"
-                                 @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: true })">
-                                <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
-                            </div>
-                        @else
-                            <div class="w-10 h-10 rounded-lg bg-yellow-50 text-yellow-500 flex items-center justify-center shrink-0 border border-yellow-200 cursor-pointer"
-                                 @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: false })">
-                                <i class='bx bx-file text-xl'></i>
-                            </div>
-                        @endif
-                        <div class="min-w-0 flex-1">
-                            <div class="text-sm font-bold text-slate-700 truncate">{{ $patt->attachment_name }}</div>
-                            <div class="text-xs text-slate-400 font-medium mt-0.5">{{ $patt->task->title ?? 'Task' }} · {{ $patt->user->first_name ?? '' }}</div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <a href="{{ $patt->attachment_path }}" download class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition-colors">
-                                <i class='bx bx-download text-lg'></i>
-                            </a>
-                            <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
-                                @csrf @method('PATCH')
-                                <button type="submit" title="Unpin" class="w-8 h-8 rounded-full flex items-center justify-center bg-yellow-50 text-yellow-500 hover:text-white hover:bg-yellow-500 border border-yellow-200 transition-colors cursor-pointer">
-                                    <i class='bx bxs-pin text-lg'></i>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                @endforeach
+                @endif
             </div>
         </div>
     </div>
-    @endif
 
-    {{-- ── Tasks List ──────────────────────────────────────────────── --}}
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden mb-12">
-        <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg">
-                    <i class='bx bx-task'></i>
-                </div>
-                <h2 class="font-extrabold text-lg text-slate-800">Tasks</h2>
-            </div>
-            <a href="{{ route('tasks.create', ['project_id' => $project->id]) }}" data-nav-link class="text-sm font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5">
-                <i class='bx bx-plus text-base'></i> New Task
-            </a>
-        </div>
-
-        <div class="hidden sm:flex items-center px-5 py-2.5 bg-slate-50/80 border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest gap-4">
-            <div class="w-9 shrink-0"></div>
-            <div class="flex-1">Task</div>
-            <div class="w-[130px] text-center shrink-0">Status</div>
-            <div class="w-[100px] text-center shrink-0">Priority</div>
-            <div class="w-[110px] text-right shrink-0">Due Date</div>
-        </div>
-
-        <div class="divide-y divide-slate-100/80">
-            @forelse($project->tasks as $rt)
-                @php
-                    $priorityIcon = match($rt->priority) {
-                        'urgent' => ['icon' => 'bxs-hot',          'bg' => 'bg-red-100',    'text' => 'text-red-600'],
-                        'high'   => ['icon' => 'bx-up-arrow-alt',  'bg' => 'bg-orange-100', 'text' => 'text-orange-600'],
-                        'medium' => ['icon' => 'bx-minus',         'bg' => 'bg-amber-100',  'text' => 'text-amber-600'],
-                        default  => ['icon' => 'bx-down-arrow-alt','bg' => 'bg-slate-100',  'text' => 'text-slate-400'],
-                    };
-                @endphp
-                <a href="{{ route('tasks.show', $rt) }}" data-nav-link class="flex items-center gap-4 px-5 py-3.5 hover:bg-indigo-50/30 transition-colors group cursor-pointer">
-                    <div class="w-9 h-9 rounded-xl {{ $priorityIcon['bg'] }} {{ $priorityIcon['text'] }} flex items-center justify-center text-lg shrink-0 shadow-sm group-hover:scale-110 transition-transform duration-200">
-                        <i class='bx {{ $priorityIcon['icon'] }}'></i>
+    {{-- Main 2-Column Grid Layout --}}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {{-- Left 2 Columns: Tasks & Pinned Files --}}
+        <div class="lg:col-span-2 space-y-6">
+            
+            {{-- ── Pinned Files ──────────────────────────────────────── --}}
+            @if($pinnedAttachments->count())
+            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden" x-data="{ viewMode: 'grid' }">
+                <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+                            <i class='bx bxs-pin text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-slate-700">Project Pinned Files</h3>
+                        <span class="text-[10px] font-black bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">{{ $pinnedAttachments->count() }}</span>
                     </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="font-extrabold text-sm text-slate-800 group-hover:text-indigo-700 transition-colors truncate leading-snug">
-                            {{ $rt->title }}
+                    
+                    {{-- View Toggles --}}
+                    <div class="flex items-center bg-white rounded-lg border border-slate-200 p-0.5 shadow-sm">
+                        <button type="button" @click="viewMode = 'grid'" 
+                                :class="viewMode === 'grid' ? 'bg-slate-100 text-slate-700 shadow-sm font-bold' : 'text-slate-400 hover:text-slate-650'"
+                                class="p-1 rounded-md transition-all">
+                            <i class='bx bx-grid-alt text-sm leading-none block'></i>
+                        </button>
+                        <button type="button" @click="viewMode = 'list'"
+                                :class="viewMode === 'list' ? 'bg-slate-100 text-slate-700 shadow-sm font-bold' : 'text-slate-400 hover:text-slate-650'"
+                                class="p-1 rounded-md transition-all">
+                            <i class='bx bx-list-ul text-sm leading-none block'></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5">
+                    {{-- Grid View --}}
+                    <div x-show="viewMode === 'grid'" class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        @foreach($pinnedAttachments as $patt)
+                            @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
+                            <div class="group relative rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-indigo-300 transition-all flex flex-col overflow-hidden h-full">
+                                {{-- Thumbnail Area --}}
+                                <div class="aspect-square bg-slate-50 border-b border-slate-100 flex items-center justify-center relative cursor-pointer"
+                                     @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: {{ $pIsImg ? 'true' : 'false' }} })">
+                                    @if($pIsImg)
+                                        <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                    @else
+                                        <i class='bx bx-file text-4xl text-slate-400'></i>
+                                    @endif
+                                    
+                                    {{-- Hover Overlay --}}
+                                    <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                        <i class='bx bx-show text-white text-2xl drop-shadow-md'></i>
+                                    </div>
+
+                                    {{-- Overlay Actions --}}
+                                    <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <a href="{{ $patt->attachment_path }}" download @click.stop class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-slate-700 hover:text-indigo-650 hover:bg-white transition-colors shadow-sm" title="Download">
+                                            <i class='bx bx-download text-xs leading-none block'></i>
+                                        </a>
+                                        <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" @click.stop title="Unpin" class="p-1.5 bg-white/90 backdrop-blur rounded-lg text-amber-600 hover:text-amber-700 hover:bg-white transition-colors shadow-sm">
+                                                <i class='bx bxs-pin text-xs leading-none block'></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                {{-- Meta Info --}}
+                                <div class="p-3 flex flex-col gap-0.5">
+                                    <div class="text-xs font-bold text-slate-800 truncate" title="{{ $patt->attachment_name }}">{{ $patt->attachment_name }}</div>
+                                    <div class="text-[10px] text-slate-450 font-bold truncate">{{ $patt->task->title ?? 'Task' }} · {{ $patt->user->first_name ?? 'User' }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- List View --}}
+                    <div x-show="viewMode === 'list'" class="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+                        @foreach($pinnedAttachments as $patt)
+                            @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
+                            <div class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50/50 transition-colors group">
+                                @if($pIsImg)
+                                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-200 cursor-pointer"
+                                         @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: true })">
+                                        <img src="{{ $patt->attachment_path }}" class="w-full h-full object-cover" alt="">
+                                    </div>
+                                @else
+                                    <div class="w-10 h-10 rounded-lg bg-slate-50 text-slate-400 flex items-center justify-center shrink-0 border border-slate-200 cursor-pointer"
+                                         @click="$dispatch('open-preview', { url: '{{ $patt->attachment_path }}', name: '{{ addslashes($patt->attachment_name) }}', isImage: false })">
+                                        <i class='bx bx-file text-xl'></i>
+                                    </div>
+                                @endif
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-bold text-slate-700 truncate">{{ $patt->attachment_name }}</div>
+                                    <div class="text-xs text-slate-400 font-bold mt-0.5">{{ $patt->task->title ?? 'Task' }} · {{ $patt->user->first_name ?? '' }}</div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <a href="{{ $patt->attachment_path }}" download class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 transition-colors">
+                                        <i class='bx bx-download text-lg'></i>
+                                    </a>
+                                    <form method="POST" action="{{ route('tasks.comments.pin', $patt) }}" class="inline">
+                                        @csrf @method('PATCH')
+                                        <button type="submit" title="Unpin" class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-50 text-amber-500 hover:text-white hover:bg-amber-500 border border-slate-200 transition-colors cursor-pointer">
+                                            <i class='bx bxs-pin text-lg'></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            @endif
+
+            {{-- ── Tasks List ──────────────────────────────────────────────── --}}
+            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-650 flex items-center justify-center border border-indigo-100/60">
+                            <i class='bx bx-task text-base'></i>
+                        </div>
+                        <h2 class="font-extrabold text-base text-slate-800">Tasks</h2>
+                    </div>
+                    @if($project->approval_status === 'rejected')
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-600 border border-red-200">
+                            <i class='bx bx-lock-alt'></i> Rejected – no new tasks allowed
+                        </span>
+                    @else
+                        <a href="{{ route('tasks.create', ['project_id' => $project->id]) }}" data-nav-link class="text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1">
+                            <i class='bx bx-plus text-sm'></i> New Task
+                        </a>
+                    @endif
+                </div>
+
+                <div class="hidden sm:flex items-center px-6 py-3 bg-slate-50/80 border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest gap-4">
+                    <div class="w-6 shrink-0"></div>
+                    <div class="flex-1">Task</div>
+                    <div class="w-[90px] shrink-0">Assignees</div>
+                    <div class="w-[110px] text-center shrink-0">Status</div>
+                    <div class="w-[90px] text-center shrink-0">Priority</div>
+                    <div class="w-[100px] text-right shrink-0">Due Date</div>
+                </div>
+
+                <div class="divide-y divide-slate-100">
+                    @forelse($project->tasks as $rt)
+                        @php
+                            $priorityIcon = match($rt->priority) {
+                                'urgent' => ['icon' => 'bxs-hot',          'bg' => 'bg-red-50 border-red-100',    'text' => 'text-red-650'],
+                                'high'   => ['icon' => 'bx-up-arrow-alt',  'bg' => 'bg-orange-50 border-orange-100', 'text' => 'text-orange-655'],
+                                'medium' => ['icon' => 'bx-minus',         'bg' => 'bg-amber-50 border-amber-100',  'text' => 'text-amber-655'],
+                                default  => ['icon' => 'bx-down-arrow-alt','bg' => 'bg-slate-50 border-slate-100',  'text' => 'text-slate-400'],
+                            };
+                        @endphp
+                        <a href="{{ route('tasks.show', $rt) }}" data-nav-link class="flex items-center gap-4 px-6 py-4 hover:bg-slate-50/50 transition-all group cursor-pointer">
+                            <div class="w-6 h-6 rounded-lg border {{ $priorityIcon['bg'] }} {{ $priorityIcon['text'] }} flex items-center justify-center text-sm shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-200">
+                                <i class='bx {{ $priorityIcon['icon'] }}'></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-extrabold text-sm text-slate-700 group-hover:text-indigo-650 transition-colors truncate leading-snug">
+                                    {{ $rt->title }}
+                                </div>
+                            </div>
+                            
+                            {{-- Assignee Avatars --}}
+                            <div class="w-[90px] shrink-0 flex items-center -space-x-1.5 overflow-hidden">
+                                @foreach($rt->assignees->take(3) as $assignee)
+                                    <img src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=40" 
+                                         class="w-5 h-5 rounded-full ring-2 ring-white shrink-0" 
+                                         title="{{ $assignee->first_name }} {{ $assignee->last_name }}" 
+                                         alt="">
+                                @endforeach
+                                @if($rt->assignees->count() > 3)
+                                    <span class="w-5 h-5 rounded-full ring-2 ring-white bg-slate-100 text-slate-500 font-extrabold text-[8px] flex items-center justify-center shrink-0">
+                                        +{{ $rt->assignees->count() - 3 }}
+                                    </span>
+                                @endif
+                                @if($rt->assignees->isEmpty())
+                                    <span class="text-[10px] text-slate-400 font-bold italic">None</span>
+                                @endif
+                            </div>
+
+                            <div class="w-[110px] shrink-0 flex justify-center">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[9px] font-black border tracking-wide uppercase {{ $rt->getStatusColorClass() }}">
+                                    {{ $rt->status }}
+                                </span>
+                            </div>
+                            <div class="w-[90px] shrink-0 flex justify-center">
+                                <span class="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-lg text-[9px] font-black border tracking-wide uppercase {{ $rt->getPriorityColorClass() }}">
+                                    <i class='bx {{ $priorityIcon['icon'] }} text-[9px]'></i>
+                                    {{ ucfirst($rt->priority) }}
+                                </span>
+                            </div>
+                            <div class="w-[100px] shrink-0 text-[11px] font-bold text-slate-400 text-right whitespace-nowrap">
+                                {{ $rt->due_date ? $rt->due_date->format('M d, Y') : 'No Due Date' }}
+                            </div>
+                        </a>
+                    @empty
+                        <div class="px-6 py-16 text-center">
+                            <div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-3 border border-slate-100">
+                                <i class='bx bx-task-x text-2xl text-slate-400'></i>
+                            </div>
+                            <p class="text-slate-400 font-bold text-sm">No tasks in this project yet.</p>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        {{-- Right Column: Progress & Meta Details --}}
+        <div class="space-y-6">
+            
+            @if($isCreator && in_array($project->approval_status, ['pending', 'rejected']))
+            {{-- Pending or Rejected: Delete/Cancel Card --}}
+            <div x-data="{ confirmDel: false }" class="bg-white rounded-3xl border-2 {{ $project->approval_status === 'pending' ? 'border-amber-200' : 'border-red-200' }} p-6 shadow-sm">
+                @if($project->approval_status === 'pending')
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center border border-amber-100">
+                            <i class='bx bx-time-five text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-amber-700">Awaiting Approval</h3>
+                    </div>
+                    <p class="text-xs text-slate-500 font-medium mb-4">This project is currently awaiting owner approval. You can cancel and delete this request.</p>
+                    <button type="button" @click="confirmDel = true"
+                            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer">
+                        <i class='bx bx-trash'></i> Cancel & Delete
+                    </button>
+                @else
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center border border-red-100">
+                            <i class='bx bx-x-circle text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-red-700">Request Rejected</h3>
+                    </div>
+                    <p class="text-xs text-slate-500 font-medium mb-4">This project was rejected by the workspace owner. You can only delete it.</p>
+                    <button type="button" @click="confirmDel = true"
+                            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer">
+                        <i class='bx bx-trash'></i> Delete Project
+                    </button>
+                @endif
+
+                {{-- Delete confirmation modal --}}
+                <template x-teleport="body">
+                    <div x-show="confirmDel" class="relative z-[160]" role="dialog" aria-modal="true" x-cloak>
+                        <div x-show="confirmDel"
+                             x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                             x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                             class="fixed inset-0 bg-slate-900/50"></div>
+                        <div class="fixed inset-0 z-[160] flex items-center justify-center p-4">
+                            <div x-show="confirmDel" @click.away="confirmDel = false"
+                                 x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                                 x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                                 class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
+                                <div class="p-6">
+                                    <div class="flex items-start gap-4">
+                                        <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                                            <i class='bx bx-trash text-xl text-red-600'></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="font-extrabold text-slate-800">
+                                                {{ $project->approval_status === 'pending' ? 'Cancel & delete request?' : 'Delete this project?' }}
+                                            </h3>
+                                            <p class="text-sm text-slate-500 mt-1">This action is permanent and cannot be undone.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="px-6 pb-5 flex justify-end gap-3">
+                                    <button type="button" @click="confirmDel = false"
+                                            class="px-4 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors text-sm cursor-pointer">Cancel</button>
+                                    <form method="POST" action="{{ route('projects.destroy', $project) }}" class="inline">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-4 py-2 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-colors text-sm cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="w-[130px] shrink-0 flex justify-center">
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wide uppercase {{ $rt->getStatusColorClass() }}">
-                            {{ $rt->status }}
-                        </span>
-                    </div>
-                    <div class="w-[100px] shrink-0 hidden sm:flex justify-center">
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wide uppercase {{ $rt->getPriorityColorClass() }}">
-                            <i class='bx {{ $priorityIcon['icon'] }} text-[11px]'></i>
-                            {{ ucfirst($rt->priority) }}
-                        </span>
-                    </div>
-                    <div class="w-[110px] shrink-0 hidden sm:block text-[11px] font-bold text-slate-400 text-right whitespace-nowrap">
-                        {{ $rt->due_date ? $rt->due_date->format('M d, Y') : 'No Due Date' }}
-                    </div>
-                </a>
-            @empty
-                <div class="px-6 py-12 text-center">
-                    <div class="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                        <i class='bx bx-task-x text-3xl text-slate-400'></i>
-                    </div>
-                    <p class="text-slate-500 font-bold text-sm">No tasks in this project yet.</p>
+                </template>
+            </div>
+            @endif
+
+            {{-- Progress Card --}}
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-extrabold text-sm text-slate-700 flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-650 flex items-center justify-center border border-indigo-100/50">
+                            <i class='bx bx-chart text-sm'></i>
+                        </div>
+                        Project Progress
+                    </h3>
+                    <div class="text-lg font-black text-slate-800 tracking-tight">{{ $progressPercentage }}%</div>
                 </div>
-            @endforelse
+                <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden shadow-inner">
+                    <div class="bg-gradient-to-r from-indigo-500 to-purple-500 h-2 rounded-full transition-all duration-1000" style="width: {{ $progressPercentage }}%"></div>
+                </div>
+                <div class="mt-4 flex justify-between text-xs font-bold text-slate-500">
+                    <span>{{ $completedTasks }} Completed</span>
+                    <span>{{ $totalTasks }} Total Tasks</span>
+                </div>
+            </div>
+
+            {{-- Metadata Info Card --}}
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <h3 class="font-extrabold text-sm text-slate-700 flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-slate-50 text-slate-500 flex items-center justify-center border border-slate-150">
+                        <i class='bx bx-info-circle text-sm'></i>
+                    </div>
+                    Project Details
+                </h3>
+
+                <div class="divide-y divide-slate-100 text-xs font-bold">
+                    
+                    {{-- Creator --}}
+                    <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between">
+                        <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Creator</span>
+                        <div class="flex items-center gap-1.5">
+                            <img src="https://ui-avatars.com/api/?name={{ urlencode($project->creator ? $project->creator->first_name.'+'.$project->creator->last_name : 'Unknown') }}&background=e0e7ff&color=4f46e5&size=40" class="w-5 h-5 rounded-full shrink-0" alt="">
+                            <span class="text-slate-700">{{ $project->creator ? $project->creator->first_name . ' ' . $project->creator->last_name : 'Unknown' }}</span>
+                        </div>
+                    </div>
+
+                    {{-- Created At --}}
+                    <div class="py-3 flex items-center justify-between">
+                        <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Created On</span>
+                        <span class="text-slate-700 font-bold">{{ $project->created_at->format('M d, Y') }}</span>
+                    </div>
+
+                    {{-- Due Date --}}
+                    @if($project->due_date)
+                    <div class="py-3 flex items-center justify-between">
+                        <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Due Date</span>
+                        <div class="flex flex-col items-end">
+                            <span class="{{ $project->due_date->isPast() ? 'text-red-600' : 'text-slate-700' }}">{{ $project->due_date->format('M d, Y') }}</span>
+                            @if($project->due_date->isPast())
+                                <span class="text-[8px] text-red-500 font-black uppercase mt-0.5">Overdue</span>
+                            @endif
+                        </div>
+                    </div>
+                    @endif
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+{{-- Transfer Ownership Modal --}}
+@if($isOwner)
+<div x-data="{ open: false, newCreatorId: '' }"
+     x-show="open"
+     x-on:open-transfer-ownership.window="open = true"
+     @keydown.escape.window="open = false"
+     class="relative z-[150]" role="dialog" aria-modal="true" x-cloak>
+
+    <div x-show="open"
+         x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50"></div>
+
+    <div class="fixed inset-0 z-[150] flex items-center justify-center p-4">
+        <div x-show="open" @click.away="open = false"
+             x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+             class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
+                <div>
+                    <h3 class="font-extrabold text-slate-800 text-base">Transfer Project Creator</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Assign a new creator/owner for this project.</p>
+                </div>
+                <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('projects.transferOwnership', $project) }}" class="p-6 space-y-4">
+                @csrf
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Current Creator</label>
+                    <div class="flex items-center gap-2 px-4 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                        <img src="https://ui-avatars.com/api/?name={{ urlencode(($project->creator?->first_name ?? 'U') . '+' . ($project->creator?->last_name ?? '')) }}&background=e0e7ff&color=4f46e5&size=56" class="w-7 h-7 rounded-full" alt="">
+                        <span class="text-sm font-bold text-slate-800">{{ $project->creator?->first_name }} {{ $project->creator?->last_name }}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="new_creator_id">Transfer To <span class="text-red-500">*</span></label>
+                    <select name="new_creator_id" id="new_creator_id" required
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all cursor-pointer">
+                        <option value="">— Select a member —</option>
+                        @foreach($workspaceMembers as $wm)
+                        <option value="{{ $wm->id }}">{{ $wm->first_name }} {{ $wm->last_name }} ({{ $wm->pivot->workspace_role ?? 'member' }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" @click="open = false"
+                            class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors text-sm">Cancel</button>
+                    <button type="submit"
+                            class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors text-sm flex items-center gap-1.5">
+                        <i class='bx bx-transfer text-base'></i> Transfer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 
 {{-- Global Preview Modal --}}
 <div x-data="{ 

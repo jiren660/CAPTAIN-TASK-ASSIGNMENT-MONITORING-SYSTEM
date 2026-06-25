@@ -22,9 +22,19 @@
         
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest backdrop-blur-md mb-3 border border-white/10">
-                    <i class='bx bx-task'></i> Task Center
-                </span>
+                <div class="flex items-center flex-wrap gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest backdrop-blur-md border border-white/10">
+                        <i class='bx bx-task'></i> Task Center
+                    </span>
+                    @php
+                        $userRole = $workspace->getUserRole(auth()->user());
+                    @endphp
+                    @if($userRole === 'owner')
+                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-400 text-orange-950 border border-orange-300 shadow-sm">
+                        <i class='bx bx-show-alt text-xs'></i> Observation Mode (Workspace Owner)
+                    </span>
+                    @endif
+                </div>
                 <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
                     Tasks Board
                 </h1>
@@ -66,6 +76,8 @@
         @endforeach
     </div>
 
+
+
     {{-- ── Monday.com Board Tabs ─────────────────────────────────────────── --}}
     <div class="border-b border-slate-200 flex items-center justify-between pb-px select-none">
         <div class="flex items-center gap-6">
@@ -88,65 +100,77 @@
     </div>
 
     {{-- ── Filter / Actions Toolbar ────────────────────────────────────── --}}
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
+    {{-- ── Filter / Actions Toolbar ────────────────────────────────────── --}}
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             {{-- Search and filters form --}}
-            <form method="GET" action="{{ route('tasks.index') }}" class="flex flex-wrap items-center gap-3" id="filter-form">
+            <form method="GET" action="{{ route('tasks.index') }}" class="flex flex-wrap items-center gap-3 w-full sm:w-auto" id="filter-form">
                 {{-- Search --}}
-                <div class="relative min-w-[240px]">
+                <div class="relative w-full sm:w-72">
                     <i class='bx bx-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg'></i>
                     <input id="search-input" type="text" name="search" value="{{ request('search') }}"
                            placeholder="Search tasks or files…"
-                           class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-slate-50/50 hover:bg-slate-50 transition-colors">
+                           class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-slate-50/50 hover:bg-slate-50 transition-all shadow-sm">
                 </div>
 
                 {{-- Space Filter --}}
-                <select name="space" onchange="document.getElementById('filter-form').submit()"
-                        class="py-2 pl-3 pr-8 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none cursor-pointer">
-                    <option value="">Space: All</option>
-                    @foreach($spaces as $space)
-                        <option value="{{ $space->id }}" @selected(request('space')==(string)$space->id)>Space: {{ $space->name }}</option>
-                    @endforeach
-                </select>
+                <div class="relative">
+                    <select name="space" onchange="document.getElementById('filter-form').submit()"
+                            class="w-full sm:w-auto py-2 pl-3.5 pr-10 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white appearance-none cursor-pointer hover:border-slate-300 transition-colors shadow-sm">
+                        <option value="">Space: All</option>
+                        @foreach($spaces as $space)
+                            <option value="{{ $space->id }}" @selected(request('space')==(string)$space->id)>Space: {{ $space->name }}</option>
+                        @endforeach
+                    </select>
+                    <i class='bx bx-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base'></i>
+                </div>
 
                 {{-- Status Filter --}}
-                <select name="status" onchange="document.getElementById('filter-form').submit()"
-                        class="py-2 pl-3 pr-8 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none cursor-pointer">
-                    <option value="">Status: All</option>
-                    @foreach(['To Do','In Progress','In Review','Blocked','Done'] as $st)
-                        <option value="{{ $st }}" @selected(request('status')===$st)>Status: {{ $st }}</option>
-                    @endforeach
-                </select>
+                <div class="relative">
+                    <select name="status" onchange="document.getElementById('filter-form').submit()"
+                            class="w-full sm:w-auto py-2 pl-3.5 pr-10 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white appearance-none cursor-pointer hover:border-slate-300 transition-colors shadow-sm">
+                        <option value="">Status: All</option>
+                        @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
+                            <option value="{{ $st }}" @selected(request('status')===$st)>Status: {{ $st }}</option>
+                        @endforeach
+                    </select>
+                    <i class='bx bx-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base'></i>
+                </div>
 
                 {{-- Priority Filter --}}
-                <select name="priority" onchange="document.getElementById('filter-form').submit()"
-                        class="py-2 pl-3 pr-8 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none cursor-pointer">
-                    <option value="">Priority: All</option>
-                    @foreach(['low','medium','high','urgent'] as $p)
-                        <option value="{{ $p }}" @selected(request('priority')===$p)>Priority: {{ ucfirst($p) }}</option>
-                    @endforeach
-                </select>
+                <div class="relative">
+                    <select name="priority" onchange="document.getElementById('filter-form').submit()"
+                            class="w-full sm:w-auto py-2 pl-3.5 pr-10 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white appearance-none cursor-pointer hover:border-slate-300 transition-colors shadow-sm">
+                        <option value="">Priority: All</option>
+                        @foreach(['low','medium','high','urgent'] as $p)
+                            <option value="{{ $p }}" @selected(request('priority')===$p)>Priority: {{ ucfirst($p) }}</option>
+                        @endforeach
+                    </select>
+                    <i class='bx bx-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base'></i>
+                </div>
 
                 {{-- Due Date Filter --}}
-                <select name="due" onchange="document.getElementById('filter-form').submit()"
-                        class="py-2 pl-3 pr-8 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white appearance-none cursor-pointer">
-                    <option value="">Timeline: Any</option>
-                    <option value="today" @selected(request('due')==='today')>Due Today</option>
-                    <option value="week"  @selected(request('due')==='week')>Due This Week</option>
-                    <option value="overdue" @selected(request('due')==='overdue')>Overdue</option>
-                </select>
+                <div class="relative">
+                    <select name="due" onchange="document.getElementById('filter-form').submit()"
+                            class="w-full sm:w-auto py-2 pl-3.5 pr-10 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white appearance-none cursor-pointer hover:border-slate-300 transition-colors shadow-sm">
+                        <option value="">Timeline: Any</option>
+                        <option value="today" @selected(request('due')==='today')>Due Today</option>
+                        <option value="week"  @selected(request('due')==='week')>Due This Week</option>
+                        <option value="overdue" @selected(request('due')==='overdue')>Overdue</option>
+                    </select>
+                    <i class='bx bx-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base'></i>
+                </div>
 
                 {{-- Search submit (hidden) --}}
                 <button type="submit" class="hidden">Search</button>
             </form>
 
             @if(request()->hasAny(['search','status','priority','space','due']))
-                <a href="{{ route('tasks.index') }}" class="text-sm font-bold text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1">
+                <a href="{{ route('tasks.index') }}" class="text-sm font-bold text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1 ml-2">
                     <i class='bx bx-x-circle text-lg'></i> Clear
                 </a>
             @endif
         </div>
-
     </div>
 
     <div x-show="activeTab === 'table'">
@@ -185,7 +209,7 @@
                         <div class="flex items-baseline gap-2">
                             @if(!$project)
                                 <i class='bx bx-layer-minus text-slate-400 text-base'></i>
-                                <span class="font-extrabold text-base transition-colors duration-200" :style="{ color: collapsed ? '' : '{{ $color['hex'] }}' }">
+                                <span class="font-extrabold text-base transition-colors duration-200 text-slate-700">
                                     Standalone Tasks
                                 </span>
                                 <span class="text-[10px] font-black text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full uppercase tracking-wider border border-slate-200">No Project</span>
@@ -202,22 +226,37 @@
                             {{ $groupTasks->count() }} Task{{ $groupTasks->count() > 1 ? 's':'' }}
                         </span>
                     </div>
+
+                    {{-- Add Task Button --}}
+                    <div class="flex items-center gap-2" @click.stop>
+                        @if($project)
+                            <a href="{{ route('tasks.create', ['project_id' => $project->getRouteKey()]) }}" data-nav-link
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
+                                <i class='bx bx-plus text-sm'></i> Add Task to Project
+                            </a>
+                        @else
+                            <a href="{{ route('tasks.create') }}" data-nav-link
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
+                                <i class='bx bx-plus text-sm'></i> Add Standalone Task
+                            </a>
+                        @endif
+                    </div>
                 </div>
 
                 {{-- Table Wrapper --}}
                 <div x-show="!collapsed" x-collapse>
-                    <div class="overflow-x-auto w-full">
-                        <div class="min-w-[850px]">
+                    <div class="overflow-x-auto w-full font-sans">
+                        <div style="min-width: 850px;">
                             {{-- Spreadsheet Table Headers --}}
-                            <div class="flex items-center bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-400 uppercase tracking-widest h-10 select-none">
+                            <div class="flex items-center bg-slate-50/80 border-b border-slate-200 text-[10px] font-black text-slate-400 uppercase tracking-widest h-10 select-none">
                                 <div class="w-[8px]"></div>
-                                <div class="w-9 shrink-0 border-r border-slate-200 h-full"></div>
-                                <div class="flex-1 px-4 text-left font-black tracking-widest text-slate-400">Task Title</div>
-                                <div class="w-[120px] shrink-0 border-l border-slate-200 h-full flex items-center justify-center text-center">Assignees</div>
-                                <div class="w-[140px] shrink-0 border-l border-slate-200 h-full flex items-center justify-center text-center">Status</div>
-                                <div class="w-[140px] shrink-0 border-l border-slate-200 h-full flex items-center justify-center text-center">Priority</div>
-                                <div class="w-[150px] shrink-0 border-l border-slate-200 h-full flex items-center justify-center text-center">Due Date</div>
-                                <div class="w-[110px] shrink-0 border-l border-slate-200 h-full flex items-center justify-center text-center">Actions</div>
+                                <div class="w-9 shrink-0 h-full"></div>
+                                <div class="flex-1 min-w-0 px-4 text-left font-black tracking-widest text-slate-400">Task Title</div>
+                                <div class="w-32 shrink-0 h-full flex items-center justify-center text-center">Assignees</div>
+                                <div class="w-36 shrink-0 h-full flex items-center justify-center text-center">Status</div>
+                                <div class="w-32 shrink-0 h-full flex items-center justify-center text-center">Priority</div>
+                                <div class="w-36 shrink-0 h-full flex items-center justify-center text-center">Due Date</div>
+                                <div class="w-28 shrink-0 h-full flex items-center justify-center text-center">Actions</div>
                             </div>
 
                             {{-- Table Rows --}}
@@ -227,24 +266,24 @@
                                 <div class="w-[8px] self-stretch {{ $color['bg'] }}"></div>
                                 
                                 {{-- Row index/checkbox mockup --}}
-                                <div class="w-9 shrink-0 h-full flex items-center justify-center border-r border-slate-100 text-slate-300 group-hover:text-slate-400 transition-colors">
+                                <div class="w-9 shrink-0 h-full flex items-center justify-center text-slate-350">
                                     <i class='bx bx-check-square text-lg'></i>
                                 </div>
 
                                 {{-- Task Title --}}
-                                <div class="flex-1 px-4 truncate flex items-center gap-2 h-full">
-                                    <a href="{{ route('tasks.show', $task) }}" class="font-bold text-slate-800 hover:text-blue-600 transition-colors truncate">
+                                <div class="flex-1 min-w-0 px-4 flex items-center gap-2 h-full">
+                                    <a href="{{ route('tasks.show', $task) }}" class="font-bold text-slate-700 hover:text-indigo-650 transition-colors truncate">
                                         {{ $task->title }}
                                     </a>
                                     @if($task->subtasks->count())
-                                        <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-0.5" title="{{ $task->subtasks->count() }} Subtasks">
+                                        <span class="text-[10px] font-bold text-slate-450 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-0.5" title="{{ $task->subtasks->count() }} Subtasks">
                                             <i class='bx bx-subdirectory-right'></i>{{ $task->subtasks->count() }}
                                         </span>
                                     @endif
                                 </div>
 
                                 {{-- Assignees --}}
-                                <div class="w-[120px] shrink-0 border-l border-slate-100 h-full flex items-center justify-center">
+                                <div class="w-32 shrink-0 h-full flex items-center justify-center">
                                     <div class="flex items-center -space-x-2">
                                         @forelse($task->assignees->take(3) as $assignee)
                                             <img class="w-7 h-7 rounded-full ring-2 ring-white border border-slate-200" 
@@ -260,7 +299,7 @@
                                 </div>
 
                                 {{-- Status --}}
-                                <div class="w-[140px] shrink-0 border-l border-slate-100 h-full relative" 
+                                <div class="w-36 shrink-0 h-full relative" 
                                      x-data="{ 
                                          open: false, 
                                          currentStatus: '{{ $task->status }}',
@@ -277,20 +316,22 @@
                                              }
                                          }
                                      }">
-                                    <button type="button" @click="toggle($event)" 
-                                            :class="getStatusColor(currentStatus)"
-                                            class="w-full h-full text-center text-xs font-bold text-white uppercase tracking-wider transition-opacity hover:opacity-90 flex items-center justify-center select-none focus:outline-none">
-                                        <span x-text="currentStatus"></span>
-                                    </button>
+                                    <div class="flex items-center justify-center h-full w-full">
+                                        <button type="button" @click="toggle($event)" 
+                                                :class="getStatusColor(currentStatus)"
+                                                class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wider uppercase transition-all hover:scale-105 active:scale-95 shadow-sm focus:outline-none">
+                                            <span x-text="currentStatus"></span>
+                                        </button>
+                                    </div>
                                     
                                     <template x-teleport="body">
                                         <div x-show="open" @click.away="open = false" @scroll.window.capture="if ($event.target !== $el && !$el.contains($event.target)) open = false" @resize.window="open = false" x-cloak
                                              :style="{ top: dropdownPosition.top, left: dropdownPosition.left, transform: 'translateX(-50%)', width: dropdownPosition.width }"
-                                             class="absolute z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-1 max-h-[140px] overflow-y-auto no-scrollbar">
-                                            @foreach(['To Do', 'In Progress', 'In Review', 'Blocked', 'Done'] as $st)
+                                             class="absolute z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-1 max-h-[200px] overflow-y-auto no-scrollbar">
+                                            @foreach(['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'] as $st)
                                                 <button type="button"
                                                         @click="updateTaskField('{{ $task->getRouteKey() }}', 'status', '{{ $st }}').then(() => { currentStatus = '{{ $st }}'; open = false; reloadTasksList(); })"
-                                                        class="w-full text-center py-2 rounded text-xs font-bold text-white uppercase tracking-wider transition-opacity hover:opacity-95"
+                                                        class="w-full text-center py-1.5 px-3 rounded-lg text-[10px] font-black border uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer"
                                                         :class="getStatusColor('{{ $st }}')">
                                                     {{ $st }}
                                                 </button>
@@ -300,7 +341,7 @@
                                 </div>
 
                                 {{-- Priority --}}
-                                <div class="w-[140px] shrink-0 border-l border-slate-100 h-full relative"
+                                <div class="w-32 shrink-0 h-full relative"
                                      x-data="{ 
                                          open: false, 
                                          currentPriority: '{{ $task->priority }}',
@@ -317,11 +358,13 @@
                                              }
                                          }
                                      }">
-                                    <button type="button" @click="toggle($event)" 
-                                            :class="getPriorityColor(currentPriority)"
-                                            class="w-full h-full text-center text-xs font-bold text-white uppercase tracking-wider transition-opacity hover:opacity-90 flex items-center justify-center select-none focus:outline-none">
-                                        <span x-text="currentPriority === 'none' ? 'None' : currentPriority"></span>
-                                    </button>
+                                    <div class="flex items-center justify-center h-full w-full">
+                                        <button type="button" @click="toggle($event)" 
+                                                :class="getPriorityColor(currentPriority)"
+                                                class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wider uppercase transition-all hover:scale-105 active:scale-95 shadow-sm focus:outline-none">
+                                            <span x-text="currentPriority === 'none' ? 'None' : currentPriority"></span>
+                                        </button>
+                                    </div>
 
                                     <template x-teleport="body">
                                         <div x-show="open" @click.away="open = false" @scroll.window.capture="if ($event.target !== $el && !$el.contains($event.target)) open = false" @resize.window="open = false" x-cloak
@@ -330,7 +373,7 @@
                                             @foreach(['low', 'medium', 'high', 'urgent'] as $pr)
                                                 <button type="button"
                                                         @click="updateTaskField('{{ $task->getRouteKey() }}', 'priority', '{{ $pr }}').then(() => { currentPriority = '{{ $pr }}'; open = false; reloadTasksList(); })"
-                                                        class="w-full text-center py-2 rounded text-xs font-bold text-white uppercase tracking-wider transition-opacity hover:opacity-95"
+                                                        class="w-full text-center py-1.5 px-3 rounded-lg text-[10px] font-black border uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer"
                                                         :class="getPriorityColor('{{ $pr }}')">
                                                     {{ ucfirst($pr) }}
                                                 </button>
@@ -340,12 +383,12 @@
                                 </div>
 
                                 {{-- Due Date --}}
-                                <div class="w-[150px] shrink-0 border-l border-slate-100 h-full flex items-center justify-center"
+                                <div class="w-36 shrink-0 h-full flex items-center justify-center"
                                      x-data="{ editing: false, date: '{{ $task->due_date ? $task->due_date->format('Y-m-d') : '' }}', displayDate: '{{ $task->due_date ? $task->due_date->format('M d, Y') : 'No Date' }}' }">
                                     
                                     <template x-if="!editing">
                                         <button @click="editing = true; $nextTick(() => { $refs.dateInput.showPicker(); })" 
-                                                :class="isOverdue('{{ $task->due_date ? $task->due_date->toISOString() : '' }}', '{{ $task->status }}') ? 'text-red-600 bg-red-50 hover:bg-red-100 border border-red-200' : 'text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200'"
+                                                :class="isOverdue('{{ $task->due_date ? $task->due_date->toISOString() : '' }}', '{{ $task->status }}') ? 'text-red-655 bg-red-50 hover:bg-red-100 border border-red-200' : 'text-slate-655 bg-slate-100 hover:bg-slate-200 border border-slate-200'"
                                                 class="px-3 py-1 rounded-full text-xs font-bold select-none flex items-center gap-1.5 transition-colors border shadow-sm">
                                             <i class='bx bx-calendar text-sm'></i>
                                             <span x-text="displayDate"></span>
@@ -360,47 +403,24 @@
                                 </div>
 
                                 {{-- Actions --}}
-                                <div class="w-[110px] shrink-0 border-l border-slate-100 h-full flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-slate-50/30">
+                                <div class="w-28 shrink-0 h-full flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-slate-50/30">
                                     <a href="{{ route('tasks.show', $task) }}" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors" title="View">
                                         <i class='bx bx-show text-base'></i>
                                     </a>
                                     <a href="{{ route('tasks.edit', $task) }}" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors" title="Edit">
                                         <i class='bx bx-edit text-base'></i>
                                     </a>
+                                    @if(in_array($userRole, ['owner', 'space_admin']) || $task->creator_id === auth()->id() || ($task->project && $task->project->creator_id === auth()->id()))
                                     <button type="button" 
                                             @click="deleteConfirmUrl = '{{ route('tasks.destroy', $task) }}'; deleteConfirmOpen = true"
-                                            class="p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors" 
+                                            class="p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-655 transition-colors" 
                                             title="Delete">
                                         <i class='bx bx-trash text-base'></i>
                                     </button>
+                                    @endif
                                 </div>
                             </div>
                             @endforeach
-
-                            {{-- Quick Add Task Row --}}
-                            @if($project)
-                            <div class="flex items-center h-12 bg-white border-b border-slate-100 group">
-                                <div class="w-[8px] self-stretch {{ $color['bg'] }} opacity-40"></div>
-                                <div class="w-9 shrink-0 h-full flex items-center justify-center border-r border-slate-100 text-slate-300">
-                                    <i class='bx bx-plus text-xl'></i>
-                                </div>
-                                <form @submit.prevent="quickAddTask($event, {{ $project->id }})" class="flex-1 flex items-center h-full">
-                                    <input type="text" name="title" placeholder="+ Add a task to this project..." required
-                                           class="w-full h-full px-4 text-sm font-bold text-slate-700 bg-transparent border-none placeholder-slate-400 focus:outline-none focus:placeholder-slate-300">
-                                    <button type="submit" class="hidden">Add</button>
-                                </form>
-                            </div>
-                            @else
-                            <div class="flex items-center h-12 bg-white border-b border-slate-100 group">
-                                <div class="w-[8px] self-stretch {{ $color['bg'] }} opacity-40"></div>
-                                <div class="w-9 shrink-0 h-full flex items-center justify-center border-r border-slate-100 text-slate-300">
-                                    <i class='bx bx-plus text-xl'></i>
-                                </div>
-                                <a href="{{ route('tasks.create') }}" class="flex-1 flex items-center h-full px-4 text-sm font-bold text-slate-400 hover:text-indigo-600 transition-colors">
-                                    + Create another standalone task…
-                                </a>
-                            </div>
-                            @endif
 
                             {{-- Progress Breakdown Summary Row --}}
                             @php
@@ -433,11 +453,11 @@
                                 <div class="w-[8px]"></div>
                                 <div class="w-9 shrink-0 h-full border-r border-slate-100"></div>
                                 <div class="flex-1 px-4 text-right pr-6 uppercase tracking-wider text-slate-400">Project Progress Summary</div>
-                                <div class="w-[120px] shrink-0 border-l border-slate-100 h-full"></div>
+                                <div class="w-32 shrink-0 h-full"></div>
                                 
                                 {{-- Status progress bar --}}
-                                <div class="w-[140px] shrink-0 border-l border-slate-100 h-full px-2 flex items-center justify-center">
-                                    <div class="w-full h-3 bg-slate-200/70 rounded overflow-hidden flex shadow-inner" title="Status distribution">
+                                <div class="w-36 shrink-0 h-full px-2 flex items-center justify-center">
+                                    <div class="w-full h-3 bg-slate-200 rounded overflow-hidden flex shadow-inner" title="Status distribution">
                                         @if($donePct > 0)
                                             <div class="h-full bg-emerald-500" style="width: {{ $donePct }}%" title="Done: {{ $donePct }}%"></div>
                                         @endif
@@ -457,8 +477,8 @@
                                 </div>
 
                                 {{-- Priority progress bar --}}
-                                <div class="w-[140px] shrink-0 border-l border-slate-100 h-full px-2 flex items-center justify-center">
-                                    <div class="w-full h-3 bg-slate-200/70 rounded overflow-hidden flex shadow-inner" title="Priority distribution">
+                                <div class="w-32 shrink-0 h-full px-2 flex items-center justify-center">
+                                    <div class="w-full h-3 bg-slate-200 rounded overflow-hidden flex shadow-inner" title="Priority distribution">
                                         @if($urgentPct > 0)
                                             <div class="h-full bg-red-500" style="width: {{ $urgentPct }}%" title="Urgent: {{ $urgentPct }}%"></div>
                                         @endif
@@ -473,10 +493,9 @@
                                         @endif
                                     </div>
                                 </div>
-                                <div class="w-[150px] shrink-0 border-l border-slate-100 h-full"></div>
-                                <div class="w-[110px] shrink-0 border-l border-slate-100 h-full"></div>
+                                <div class="w-36 shrink-0 h-full"></div>
+                                <div class="w-28 shrink-0 h-full"></div>
                             </div>
-
                         </div>
                     </div>
                 </div>
@@ -503,7 +522,7 @@
     {{-- ── Kanban View ────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'kanban'" x-cloak>
         <div class="flex gap-6 overflow-x-auto pb-6 no-scrollbar">
-            @foreach(['To Do', 'In Progress', 'In Review', 'Blocked', 'Done'] as $colStatus)
+            @foreach(['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'] as $colStatus)
                 @php
                     $colTasks = $tasks->where('status', $colStatus);
                     $colColors = [
@@ -813,75 +832,81 @@
                 </div>
             @endif
         </div>
-    </div>
 
-</div>
+        {{-- Custom Delete Confirmation Modal --}}
+        <template x-teleport="body">
+            <div x-show="deleteConfirmOpen" class="relative z-[160]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+                <!-- Backdrop -->
+                <div x-show="deleteConfirmOpen" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                     class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
 
-{{-- Custom Delete Confirmation Modal --}}
-<template x-teleport="body">
-    <div x-show="deleteConfirmOpen" class="relative z-[160]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
-        <!-- Backdrop -->
-        <div x-show="deleteConfirmOpen" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
-
-        <!-- Panel -->
-        <div class="fixed inset-0 z-[160] w-screen overflow-y-auto">
-            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-                <div x-show="deleteConfirmOpen" @click.away="deleteConfirmOpen = false" @keydown.escape.window="deleteConfirmOpen = false"
-                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
-                    
-                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                        <div class="sm:flex sm:items-start">
-                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
-                                <i class='bx bx-trash text-xl text-red-600'></i>
-                            </div>
-                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                                <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete this task permanently?</h3>
-                                <div class="mt-2">
-                                    <p class="text-sm font-medium text-slate-500">This action cannot be undone.</p>
+                <!-- Panel -->
+                <div class="fixed inset-0 z-[160] w-screen overflow-y-auto">
+                    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                        <div x-show="deleteConfirmOpen" @click.away="deleteConfirmOpen = false" @keydown.escape.window="deleteConfirmOpen = false"
+                             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                             class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
+                            
+                            <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                                <div class="sm:flex sm:items-start">
+                                    <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                        <i class='bx bx-trash text-xl text-red-600'></i>
+                                    </div>
+                                    <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                                        <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">
+                                            Delete this task permanently?
+                                        </h3>
+                                        <div class="mt-2">
+                                            <p class="text-sm font-medium text-slate-500">
+                                                This action cannot be undone.
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
+                            </div>
+                            <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                                <form method="POST" :action="deleteConfirmUrl" class="w-full sm:w-auto sm:ml-3">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors cursor-pointer">
+                                        Delete
+                                    </button>
+                                </form>
+                                <button type="button" @click="deleteConfirmOpen = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors cursor-pointer">Cancel</button>
                             </div>
                         </div>
                     </div>
-                    <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-                        <form method="POST" :action="deleteConfirmUrl" class="w-full sm:w-auto sm:ml-3">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700 sm:w-auto transition-colors cursor-pointer">Delete</button>
-                        </form>
-                        <button type="button" @click="deleteConfirmOpen = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors cursor-pointer">Cancel</button>
-                    </div>
                 </div>
             </div>
-        </div>
+        </template>
+
     </div>
-</template>
 
 {{-- ── Board Interaction Scripts ────────────────────────────────────── --}}
 <script>
     // Color palettes helpers matching Alpine models
     function getStatusColor(status) {
         const map = {
-            'Done': 'bg-emerald-500 hover:bg-emerald-600 text-white',
-            'In Progress': 'bg-blue-500 hover:bg-blue-600 text-white',
-            'In Review': 'bg-purple-500 hover:bg-purple-600 text-white',
-            'Blocked': 'bg-red-500 hover:bg-red-600 text-white',
-            'To Do': 'bg-slate-400 hover:bg-slate-500 text-white'
+            'Done': 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/70',
+            'In Progress': 'text-indigo-705 bg-indigo-50 border-indigo-200 hover:bg-indigo-100/70',
+            'In Review': 'text-purple-700 bg-purple-50 border-purple-200 hover:bg-purple-100/70',
+            'Blocked': 'text-red-700 bg-red-50 border-red-200 hover:bg-red-100/70',
+            'To Do': 'text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200/70'
         };
-        return map[status] || 'bg-slate-400 hover:bg-slate-500 text-white';
+        return map[status] || 'text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200/70';
     }
 
     function getPriorityColor(priority) {
         const map = {
-            'urgent': 'bg-red-500 hover:bg-red-600 text-white',
-            'high': 'bg-orange-400 hover:bg-orange-500 text-white',
-            'medium': 'bg-amber-400 hover:bg-amber-500 text-white',
-            'low': 'bg-sky-400 hover:bg-sky-500 text-white'
+            'urgent': 'text-red-700 bg-red-50 border-red-200 hover:bg-red-100/70',
+            'high': 'text-orange-700 bg-orange-50 border-orange-200 hover:bg-orange-100/70',
+            'medium': 'text-yellow-700 bg-yellow-50 border-yellow-200 hover:bg-yellow-100/70',
+            'low': 'text-slate-500 bg-slate-50 border-slate-200 hover:bg-slate-100/70',
+            'none': 'text-slate-400 bg-slate-50 border-slate-100 hover:bg-slate-100/70'
         };
-        return map[priority] || 'bg-slate-300 hover:bg-slate-400 text-white';
+        return map[priority] || 'text-slate-500 bg-slate-50 border-slate-200 hover:bg-slate-100/70';
     }
 
     function isOverdue(dateStr, status) {
@@ -1005,10 +1030,15 @@
     }
 
     // Submit search on enter
-    document.getElementById('search-input').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            document.getElementById('filter-form').submit();
-        }
-    });
+    const searchInput = document.getElementById('search-input');
+    if (searchInput) {
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const filterForm = document.getElementById('filter-form');
+                if (filterForm) filterForm.submit();
+            }
+        });
+    }
 </script>
 @endsection

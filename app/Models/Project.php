@@ -9,13 +9,35 @@ class Project extends Model
 {
     use HasHashid;
 
-    protected $fillable = ['workspace_id', 'space_id', 'name', 'description', 'status', 'created_by'];
+    protected $fillable = ['workspace_id', 'space_id', 'name', 'description', 'status', 'created_by', 'approval_status', 'due_date'];
+
+    protected $casts = [
+        'due_date'   => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
 
     // space_id is nullable — projects can exist without a space
+
+    public function workspace()
+    {
+        return $this->belongsTo(Workspace::class);
+    }
 
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Is this project waiting for workspace owner approval? */
+    public function isPending(): bool
+    {
+        return $this->approval_status === 'pending';
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approval_status === 'approved';
     }
 
     public function space()

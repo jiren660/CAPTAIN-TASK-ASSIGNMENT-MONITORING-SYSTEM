@@ -35,17 +35,33 @@ class TaskController extends Controller
         $projectIds = $spaces->flatMap(fn($s) => $s->projects->pluck('id'));
         $standaloneProjectIds = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->pluck('id');
         $allVisibleProjectIds = $projectIds->concat($standaloneProjectIds);
+        $allVisibleProjectIdsArr = $allVisibleProjectIds->toArray();
 
         // Build task query — project tasks + standalone workspace tasks
         $query = Task::whereNull('parent_task_id')
-                     ->where(function ($q) use ($projectIds, $workspaceId) {
-                         $q->whereIn('project_id', $projectIds)
+                     ->where(function ($q) use ($allVisibleProjectIdsArr, $workspaceId) {
+                         $q->whereIn('project_id', $allVisibleProjectIdsArr)
                            ->orWhere(function ($q2) use ($workspaceId) {
                                $q2->whereNull('project_id')
                                   ->where('workspace_id', $workspaceId);
                            });
                      })
                      ->with(['project.space', 'assignees', 'tags', 'subtasks']);
+
+        // Role-based visibility filtering:
+        // - Owner: all tasks
+        // - Space Admin: tasks created by them OR tasks where they are assigned
+        // - Member: tasks where they are assigned
+        if ($userRole === 'owner') {
+            // Owner sees all tasks
+        } elseif ($userRole === 'space_admin') {
+            $query->where(function ($q) use ($user) {
+                $q->where('creator_id', $user->id)
+                  ->orWhereHas('assignees', fn($aq) => $aq->where('users.id', $user->id));
+            });
+        } else {
+            $query->whereHas('assignees', fn($aq) => $aq->where('users.id', $user->id));
+        }
 
         // --- Filters ---
         if ($request->filled('status')) {
@@ -84,13 +100,26 @@ class TaskController extends Controller
 
         // Stats — include standalone tasks
         $allTasksQuery = Task::whereNull('parent_task_id')
-            ->where(function ($q) use ($projectIds, $workspaceId) {
-                $q->whereIn('project_id', $projectIds)
+            ->where('delete_requested', false)
+            ->where(function ($q) use ($allVisibleProjectIdsArr, $workspaceId) {
+                $q->whereIn('project_id', $allVisibleProjectIdsArr)
                   ->orWhere(function ($q2) use ($workspaceId) {
                       $q2->whereNull('project_id')
                          ->where('workspace_id', $workspaceId);
                   });
             });
+
+        if ($userRole === 'owner') {
+            // Owner sees all tasks
+        } elseif ($userRole === 'space_admin') {
+            $allTasksQuery->where(function ($q) use ($user) {
+                $q->where('creator_id', $user->id)
+                  ->orWhereHas('assignees', fn($aq) => $aq->where('users.id', $user->id));
+            });
+        } else {
+            $allTasksQuery->whereHas('assignees', fn($aq) => $aq->where('users.id', $user->id));
+        }
+
         $allTasks       = clone $allTasksQuery;
         $totalCount     = (clone $allTasks)->count();
         $doneCount      = (clone $allTasks)->where('status', 'Done')->count();
@@ -115,7 +144,12 @@ class TaskController extends Controller
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
         $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
+        
         $selectedProjectId = $request->get('project_id');
+        if ($selectedProjectId) {
+            $decoded = \Vinkla\Hashids\Facades\Hashids::decode($selectedProjectId);
+            $selectedProjectId = $decoded[0] ?? $selectedProjectId;
+        }
 
         return view('tasks.create', compact('spaces', 'standaloneProjects', 'members', 'selectedProjectId', 'workspace'));
     }
@@ -125,23 +159,30 @@ class TaskController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        if ($request->filled('due_date') && $request->filled('due_time')) {
+            $request->merge([
+                'due_date' => $request->input('due_date') . ' ' . $request->input('due_time')
+            ]);
+        }
+
+        $rules = [
             'project_id'  => 'nullable|exists:projects,id',
             'title'       => 'required|string|max:255',
             'description' => 'nullable|string',
-            'status'      => 'required|in:To Do,In Progress,In Review,Blocked,Done',
             'priority'    => 'required|in:low,medium,high,urgent',
-            'due_date'    => 'nullable|date',
-            'start_date'  => 'nullable|date',
+            'due_date'    => 'nullable|date|after_or_equal:today',
             'estimated_minutes' => 'nullable|integer|min:0',
             'assignees'   => 'nullable|array',
             'assignees.*' => 'exists:users,id',
-        ]);
+        ];
+
+        $validated = $request->validate($rules);
 
         $workspaceId = session('active_workspace_id');
 
         $task = Task::create([
             ...$validated,
+            'status'       => 'To Do',
             'workspace_id' => $workspaceId,
             'creator_id'   => Auth::id(),
         ]);
@@ -166,7 +207,9 @@ class TaskController extends Controller
             'tags'
         ]);
         $workspaceId = session('active_workspace_id');
-        $members     = $this->getAssignableMembers(Workspace::findOrFail($workspaceId), Auth::user());
+        $workspace   = Workspace::findOrFail($workspaceId);
+        $user        = Auth::user();
+        $members     = $this->getAssignableMembers($workspace, $user);
 
         // Gather all attachments from comments (including replies) for Media & Files section
         $allAttachments = $task->comments
@@ -176,7 +219,42 @@ class TaskController extends Controller
 
         $pinnedAttachments = $allAttachments->filter(fn($c) => $c->is_pinned)->values();
 
-        return view('tasks.show', compact('task', 'members', 'allAttachments', 'pinnedAttachments'));
+        // Check if current user is an assignee, creator, or workspace owner/space_admin
+        $userRole       = $workspace->getUserRole($user);
+        $isAssignee     = $task->assignees->contains('id', $user->id);
+        $isTaskCreator  = $task->creator_id === $user->id;
+        $isPrivileged   = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
+        $canInteract    = $isAssignee || $isTaskCreator || $isPrivileged;
+
+        // Build comment author role labels: for each unique user in comments, get their role
+        $commentUserIds = $task->comments
+            ->flatMap(fn($c) => collect([$c->user_id])->merge($c->replies->pluck('user_id')))
+            ->unique()->filter()->values();
+
+        $commentAuthorRoles = [];
+        foreach ($commentUserIds as $uid) {
+            $wu = $workspace->users()->where('users.id', $uid)->first();
+            if ($wu) {
+                $wsRole = $wu->pivot->workspace_role;
+                // Check space role if applicable
+                $spaceRole = null;
+                if ($task->project && $task->project->space_id) {
+                    $spaceMember = $task->project->space->members()
+                        ->where('users.id', $uid)->first();
+                    $spaceRole = $spaceMember?->pivot?->role;
+                }
+                $commentAuthorRoles[$uid] = [
+                    'workspace_role' => $wsRole,
+                    'space_role'     => $spaceRole,
+                    'space_name'     => $task->project?->space?->name ?? null,
+                ];
+            }
+        }
+
+        return view('tasks.show', compact(
+            'task', 'members', 'allAttachments', 'pinnedAttachments',
+            'canInteract', 'isAssignee', 'userRole', 'commentAuthorRoles'
+        ));
     }
 
     /**
@@ -201,6 +279,17 @@ class TaskController extends Controller
     {
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
+        $user        = Auth::user();
+        $userRole    = $workspace->getUserRole($user);
+
+        $isOwnerOrAdmin = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
+        $isTaskCreator = $task->creator_id === $user->id;
+        $isProjectCreator = $task->project && $task->project->created_by === $user->id;
+
+        if (!$isOwnerOrAdmin && !$isTaskCreator && !$isProjectCreator) {
+            abort(403, 'Unauthorized action.');
+        }
+
         $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
         $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
@@ -214,18 +303,38 @@ class TaskController extends Controller
      */
     public function update(Request $request, Task $task)
     {
-        $validated = $request->validate([
+        $workspaceId = session('active_workspace_id');
+        $workspace   = Workspace::findOrFail($workspaceId);
+        $user        = Auth::user();
+        $userRole    = $workspace->getUserRole($user);
+
+        $isOwnerOrAdmin = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
+        $isTaskCreator = $task->creator_id === $user->id;
+        $isProjectCreator = $task->project && $task->project->created_by === $user->id;
+
+        if (!$isOwnerOrAdmin && !$isTaskCreator && !$isProjectCreator) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if ($request->filled('due_date') && $request->filled('due_time')) {
+            $request->merge([
+                'due_date' => $request->input('due_date') . ' ' . $request->input('due_time')
+            ]);
+        }
+
+        $rules = [
             'title'       => 'required|string|max:255',
             'description' => 'nullable|string',
             'status'      => 'required|in:To Do,In Progress,In Review,Blocked,Done',
             'priority'    => 'required|in:low,medium,high,urgent',
             'due_date'    => 'nullable|date',
-            'start_date'  => 'nullable|date',
             'estimated_minutes' => 'nullable|integer|min:0',
             'assignees'   => 'nullable|array',
             'assignees.*' => 'exists:users,id',
             'project_id'  => 'nullable|exists:projects,id',
-        ]);
+        ];
+
+        $validated = $request->validate($rules);
 
         $task->update($validated);
         $task->assignees()->sync($validated['assignees'] ?? []);
@@ -284,26 +393,38 @@ class TaskController extends Controller
 
     /**
      * Store a comment on a task.
+     * SECURITY: Only assignees, task creator, owners, and space admins may comment.
      */
     public function storeComment(Request $request, Task $task)
     {
+        $user        = Auth::user();
+        $workspace   = Workspace::findOrFail(session('active_workspace_id'));
+        $userRole    = $workspace->getUserRole($user);
+        $isAssignee  = $task->assignees()->where('users.id', $user->id)->exists();
+        $isCreator   = $task->creator_id === $user->id;
+        $isPrivileged = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
+
+        if (!$isAssignee && !$isCreator && !$isPrivileged) {
+            abort(403, 'You must be an assignee of this task to add comments or files.');
+        }
+
         $request->validate([
-            'content' => 'required|string',
-            'attachment' => 'nullable|file|max:10240', // Max 10MB
-            'parent_id' => 'nullable|exists:task_comments,id',
+            'content'    => 'required|string',
+            'attachment' => 'nullable|file|max:10240',
+            'parent_id'  => 'nullable|exists:task_comments,id',
         ]);
 
         $commentData = [
-            'user_id' => Auth::id(),
-            'content' => $request->content,
+            'user_id'   => $user->id,
+            'content'   => $request->content,
             'parent_id' => $request->parent_id,
         ];
 
         if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
+            $file     = $request->file('attachment');
             $fileName = time() . '_' . $file->getClientOriginalName();
             $file->move(public_path('uploads/comments'), $fileName);
-            
+
             $commentData['attachment_path'] = '/uploads/comments/' . $fileName;
             $commentData['attachment_name'] = $file->getClientOriginalName();
         }
@@ -393,14 +514,24 @@ class TaskController extends Controller
         return back()->with('success', 'Comment deleted.');
     }
 
-    /**
-     * Delete a task.
-     */
     public function destroy(Task $task)
     {
-        $title = $task->title;
-        $task->delete();
-        return redirect()->route('tasks.index')->with('success', '"' . $title . '" deleted.');
+        $workspaceId = session('active_workspace_id');
+        $workspace   = Workspace::findOrFail($workspaceId);
+        $user        = Auth::user();
+        $userRole    = $workspace->getUserRole($user);
+
+        $isOwnerOrAdmin = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
+        $isTaskCreator = $task->creator_id === $user->id;
+        $isProjectCreator = $task->project && $task->project->created_by === $user->id;
+
+        if ($isOwnerOrAdmin || $isTaskCreator || $isProjectCreator) {
+            $title = $task->title;
+            $task->delete();
+            return redirect()->route('tasks.index')->with('success', 'Task "' . $title . '" has been permanently deleted.');
+        }
+
+        abort(403, 'Unauthorized action.');
     }
 
     /**

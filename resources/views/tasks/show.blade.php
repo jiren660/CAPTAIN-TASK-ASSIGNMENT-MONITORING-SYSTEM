@@ -72,7 +72,23 @@
         <a href="{{ $backUrl }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
             <i class='bx bx-arrow-back text-lg'></i> Back
         </a>
+        @php
+            $canEditOrDelete = in_array($userRole, ['owner', 'space_admin']) 
+                || $task->creator_id === auth()->id() 
+                || ($task->project && $task->project->creator_id === auth()->id());
+        @endphp
         <div x-data="{ confirmDeleteOpen: false }" class="flex items-center gap-2">
+            @if($task->status !== 'Done')
+            <form method="POST" action="{{ route('tasks.status', $task) }}" class="inline">
+                @csrf
+                @method('PATCH')
+                <button type="submit" name="status" value="Done" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all hover:scale-105 cursor-pointer">
+                    <i class='bx bx-check-circle text-lg'></i> Mark as Done
+                </button>
+            </form>
+            @endif
+
+            @if($canEditOrDelete)
             <a href="{{ route('tasks.edit', $task) }}" class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition-colors">
                 <i class='bx bx-edit'></i> Edit
             </a>
@@ -123,6 +139,7 @@
                     </div>
                 </div>
             </template>
+            @endif
         </div>
     </div>
 
@@ -131,16 +148,26 @@
         {{-- ── Main Card ───────────────────────────────────────────────── --}}
         <div class="md:col-span-2 space-y-5">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                {{-- Breadcrumb --}}
-                <p class="text-xs font-bold text-slate-400 mb-3">
+                {{-- Breadcrumb / Location --}}
+                <div class="flex flex-wrap items-center gap-2 mb-4 text-xs font-bold">
                     @if($task->project && $task->project->space)
-                        {{ $task->project->space->name }} › {{ $task->project->name }}
+                        <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg">
+                            <i class='bx bx-layer text-sm'></i> Space: {{ $task->project->space->name }}
+                        </span>
+                        <span class="text-slate-300 font-normal">/</span>
+                        <span class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg">
+                            <i class='bx bx-folder text-sm'></i> Project: {{ $task->project->name }}
+                        </span>
                     @elseif($task->project)
-                        {{ $task->project->name }}
+                        <span class="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">
+                            <i class='bx bx-folder text-sm'></i> Project: {{ $task->project->name }} <span class="text-[10px] font-medium opacity-85 ml-1">(Standalone Project)</span>
+                        </span>
                     @else
-                        <span class="inline-flex items-center gap-1"><i class='bx bx-layer-minus'></i> Standalone Task</span>
+                        <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-500 px-2.5 py-1 rounded-lg">
+                            <i class='bx bx-layer-minus text-sm'></i> Standalone Task
+                        </span>
                     @endif
-                </p>
+                </div>
 
                 {{-- Title --}}
                 <h1 class="text-2xl font-black text-slate-900 leading-snug mb-4">{{ $task->title }}</h1>
@@ -180,7 +207,7 @@
                 <h3 class="font-extrabold text-sm text-slate-700 mb-3">Update Status</h3>
                 <form method="POST" action="{{ route('tasks.status', $task) }}" class="flex flex-wrap gap-2">
                     @csrf @method('PATCH')
-                    @foreach(['To Do','In Progress','In Review','Blocked','Done'] as $st)
+                    @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
                         <button type="submit" name="status" value="{{ $st }}"
                                 class="px-3 py-1.5 rounded-xl text-xs font-black border transition-all
                                        {{ $task->status === $st ? $task->getStatusColorClass() . ' ring-2 ring-offset-1 ring-current' : 'text-slate-500 border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50' }}">
@@ -343,7 +370,19 @@
                     <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full text-xs font-bold">{{ $task->comments->count() }} Comments</span>
                 </div>
 
+                @if(!$canInteract)
+                {{-- Notice for non-assignees --}}
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 flex items-start gap-3">
+                    <i class='bx bx-lock text-amber-500 text-lg mt-0.5 shrink-0'></i>
+                    <div>
+                        <p class="text-sm font-bold text-amber-800">Read-only access</p>
+                        <p class="text-xs text-amber-600 font-medium mt-0.5">You are not assigned to this task. Only assignees, the task creator, and workspace owners/admins can add comments or files.</p>
+                    </div>
+                </div>
+                @endif
+
                 {{-- Editor form (White background, light border) --}}
+                @if($canInteract)
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                     <form id="comment-form" method="POST" action="{{ route('tasks.comments.store', $task) }}" enctype="multipart/form-data" class="w-full">
                         @csrf
@@ -398,8 +437,8 @@
 
                                     {{-- Comment button --}}
                                     <button type="button" @click="triggerSubmit()" 
-                                            class="bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs px-5 py-2 rounded-lg transition-colors flex items-center justify-center select-none h-8 shadow-sm cursor-pointer">
-                                        Comment
+                                            class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-extrabold text-xs px-4 py-2 rounded-lg transition-all flex items-center gap-1.5 select-none h-8 shadow-sm cursor-pointer">
+                                        <i class='bx bx-send text-sm text-slate-500'></i> Send
                                     </button>
 
                                 </div>
@@ -420,6 +459,7 @@
                         </div>
                     </form>
                 </div>
+                @endif
 
                 {{-- Unified Comments stream container (Facebook-Style) --}}
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
@@ -432,8 +472,24 @@
                                 <div x-show="!editing">
                                     {{-- Comment Bubble --}}
                                     <div class="bg-slate-100 rounded-2xl px-4 py-2.5 w-fit max-w-full">
-                                        <div class="font-extrabold text-xs text-slate-800 mb-0.5">
+                                        <div class="font-extrabold text-xs text-slate-800 mb-0.5 flex items-center gap-1.5 flex-wrap">
                                             {{ $comment->user->first_name }} {{ $comment->user->last_name }}
+                                            @php
+                                                $cRole = $commentAuthorRoles[$comment->user_id] ?? null;
+                                                $wsRole = $cRole['workspace_role'] ?? null;
+                                                $spRole = $cRole['space_role'] ?? null;
+                                                $spaceName = $cRole['space_name'] ?? null;
+                                                $roleBadge = match(true) {
+                                                    $wsRole === 'owner' => ['label' => 'Owner', 'class' => 'bg-indigo-100 text-indigo-700'],
+                                                    $spRole === 'space_admin' => ['label' => 'Space Admin', 'class' => 'bg-purple-100 text-purple-700'],
+                                                    $wsRole === 'space_admin' => ['label' => 'Space Admin', 'class' => 'bg-purple-100 text-purple-700'],
+                                                    default => ['label' => 'Member', 'class' => 'bg-slate-200 text-slate-600'],
+                                                };
+                                            @endphp
+                                            <span class="text-[9px] font-black px-1.5 py-0.5 rounded-md {{ $roleBadge['class'] }} uppercase tracking-wide">{{ $roleBadge['label'] }}</span>
+                                            @if($spaceName)
+                                            <span class="text-[9px] font-bold text-slate-400">in {{ $spaceName }}</span>
+                                            @endif
                                         </div>
                                         <div class="prose prose-sm max-w-none text-slate-700 font-medium leading-relaxed break-words">
                                             {!! $comment->content !!}
@@ -588,8 +644,20 @@
                                                 <div x-show="!replyEditing">
                                                     {{-- Reply Bubble --}}
                                                     <div class="bg-slate-100 rounded-xl px-3 py-2 w-fit max-w-full">
-                                                        <div class="font-extrabold text-[11px] text-slate-800 mb-0.5">
+                                                        <div class="font-extrabold text-[11px] text-slate-800 mb-0.5 flex items-center gap-1.5 flex-wrap">
                                                             {{ $reply->user->first_name }} {{ $reply->user->last_name }}
+                                                            @php
+                                                                $rRole = $commentAuthorRoles[$reply->user_id] ?? null;
+                                                                $rWsRole = $rRole['workspace_role'] ?? null;
+                                                                $rSpRole = $rRole['space_role'] ?? null;
+                                                                $rBadge = match(true) {
+                                                                    $rWsRole === 'owner' => ['label' => 'Owner', 'class' => 'bg-indigo-100 text-indigo-700'],
+                                                                    $rSpRole === 'space_admin' => ['label' => 'Space Admin', 'class' => 'bg-purple-100 text-purple-700'],
+                                                                    $rWsRole === 'space_admin' => ['label' => 'Space Admin', 'class' => 'bg-purple-100 text-purple-700'],
+                                                                    default => ['label' => 'Member', 'class' => 'bg-slate-200 text-slate-600'],
+                                                                };
+                                                            @endphp
+                                                            <span class="text-[8px] font-black px-1.5 py-0.5 rounded {{ $rBadge['class'] }} uppercase tracking-wide">{{ $rBadge['label'] }}</span>
                                                         </div>
                                                         <div class="text-xs font-medium text-slate-700 leading-relaxed break-words">
                                                             {!! $reply->content !!}
@@ -702,6 +770,7 @@
                                     @endforeach
 
                                     {{-- Reply Box --}}
+                                    @if($canInteract)
                                     <div class="flex gap-2.5 pt-2" x-data="{ replyContent: '', replyFileSelected: '' }">
                                         <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->first_name.'+'.auth()->user()->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
                                              class="w-7 h-7 rounded-full shrink-0" alt="">
@@ -744,6 +813,7 @@
                                             </div>
                                         </form>
                                     </div>
+                                    @endif
 
                                 </div>
 
@@ -774,10 +844,12 @@
                             @endif
                         </dd>
                     </div>
+                    @if($task->start_date)
                     <div>
                         <dt class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Start Date</dt>
-                        <dd class="text-sm font-bold text-slate-700 mt-1">{{ $task->start_date?->format('M d, Y') ?? '—' }}</dd>
+                        <dd class="text-sm font-bold text-slate-700 mt-1">{{ $task->start_date->format('M d, Y') }}</dd>
                     </div>
+                    @endif
                     <div>
                         <dt class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Due Date</dt>
                         <dd class="text-sm font-bold mt-1 {{ $task->isOverdue() ? 'text-red-600' : 'text-slate-700' }}">
@@ -1226,7 +1298,17 @@
     window._currentAssigneeIds = @json($task->assignees->pluck('id'));
 
     let quill;
-    document.addEventListener('DOMContentLoaded', () => {
+    function initQuill() {
+        if (typeof Quill === 'undefined') {
+            setTimeout(initQuill, 50);
+            return;
+        }
+        
+        const container = document.querySelector('#editor-container');
+        if (!container || container.classList.contains('ql-container')) {
+            return;
+        }
+        
         quill = new Quill('#editor-container', {
             theme: 'snow',
             modules: {
@@ -1235,11 +1317,42 @@
             placeholder: 'Write an update...'
         });
         
+        // Enter to submit comment, Shift+Enter to newline
+        quill.keyboard.addBinding({
+            key: 'Enter',
+            shiftKey: false
+        }, function(range, context) {
+            const text = quill.getText().trim();
+            const html = quill.getSemanticHTML();
+            const fileInput = document.querySelector('input[name="attachment"]');
+            const hasFile = fileInput && fileInput.files.length > 0;
+            
+            if (!text && !html.includes('<img')) {
+                if (hasFile) {
+                    window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a comment', message: 'Please add a comment before commenting the attachment.' } }));
+                } else {
+                    window.dispatchEvent(new CustomEvent('open-alert', { detail: { title: 'Write a comment', message: 'Please enter a comment.' } }));
+                }
+                return false;
+            }
+            
+            const contentInput = document.getElementById('comment-content-input');
+            const form = document.getElementById('comment-form');
+            if (contentInput && form) {
+                contentInput.value = html;
+                form.submit();
+            }
+            return false;
+        });
+
         const editor = document.querySelector('.ql-editor');
         if (editor) {
             editor.classList.add('focus:outline-none');
         }
-    });
+    }
+
+    // Initialize immediately (works with PJAX)
+    initQuill();
 
     function insertEmoji(emoji) {
         if (!quill) return;

@@ -63,39 +63,79 @@
                           placeholder="Add more details about this task…">{{ old('description') }}</textarea>
             </div>
 
-            {{-- Status + Priority --}}
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5" for="status">Status</label>
-                    <select id="status" name="status"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                        @foreach(['To Do','In Progress','In Review','Blocked','Done'] as $st)
-                            <option value="{{ $st }}" @selected(old('status','To Do')===$st)>{{ $st }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5" for="priority">Priority</label>
-                    <select id="priority" name="priority"
-                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                        @foreach(['low','medium','high','urgent'] as $p)
-                            <option value="{{ $p }}" @selected(old('priority','medium')===$p)>{{ ucfirst($p) }}</option>
-                        @endforeach
-                    </select>
-                </div>
+            {{-- Priority --}}
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-1.5" for="priority">Priority</label>
+                <select id="priority" name="priority"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    @foreach(['low','medium','high','urgent'] as $p)
+                        <option value="{{ $p }}" @selected(old('priority','medium')===$p)>{{ ucfirst($p) }}</option>
+                    @endforeach
+                </select>
             </div>
 
             {{-- Start + Due Date --}}
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5" for="start_date">Start Date</label>
-                    <input id="start_date" type="date" name="start_date" value="{{ old('start_date') }}"
-                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-1.5" for="due_date">Due Date</label>
-                    <input id="due_date" type="date" name="due_date" value="{{ old('due_date') }}"
-                           class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            {{-- Due Date & Time --}}
+            @php
+                $oldDueHour = '12';
+                $oldDueMin = '00';
+                $oldDuePeriod = 'PM';
+
+                $oldDueTime = old('due_time');
+                if ($oldDueTime && preg_match('/^(\d{2}):(\d{2})$/', $oldDueTime, $matches)) {
+                    $h24 = (int)$matches[1];
+                    $oldDueMin = $matches[2];
+                    if ($h24 >= 12) {
+                        $oldDuePeriod = 'PM';
+                        $oldDueHour = $h24 > 12 ? sprintf('%02d', $h24 - 12) : '12';
+                    } else {
+                        $oldDuePeriod = 'AM';
+                        $oldDueHour = $h24 === 0 ? '12' : sprintf('%02d', $h24);
+                    }
+                }
+            @endphp
+            <div x-data="{ hasEndTime: {{ old('due_time') ? 'true' : 'false' }} }">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-sm font-bold text-slate-700" for="due_date">Due Date</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-600 hover:text-indigo-700 select-none">
+                            <input type="checkbox" x-model="hasEndTime" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                            <span>Add Time</span>
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <input id="due_date" type="date" name="due_date" value="{{ old('due_date') }}" min="{{ date('Y-m-d') }}"
+                               class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <div x-show="hasEndTime" x-data="{
+                            hour: '{{ $oldDueHour }}',
+                            minute: '{{ $oldDueMin }}',
+                            period: '{{ $oldDuePeriod }}',
+                            get formattedTime() {
+                                let h = parseInt(this.hour);
+                                if (this.period === 'PM' && h < 12) h += 12;
+                                if (this.period === 'AM' && h === 12) h = 0;
+                                const hrStr = String(h).padStart(2, '0');
+                                return `${hrStr}:${this.minute}`;
+                            }
+                        }" class="flex gap-1 items-center justify-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 sm:py-0 shrink-0 min-w-[165px]" x-transition>
+                            <select x-model="hour" class="bg-transparent border-0 py-1.5 text-sm font-medium focus:ring-0 w-11 focus:outline-none text-slate-700">
+                                @for($h = 1; $h <= 12; $h++)
+                                    <option value="{{ sprintf('%02d', $h) }}">{{ $h }}</option>
+                                @endfor
+                            </select>
+                            <span class="text-slate-400 font-bold">:</span>
+                            <select x-model="minute" class="bg-transparent border-0 py-1.5 text-sm font-medium focus:ring-0 w-12 focus:outline-none text-slate-700">
+                                @for($m = 0; $m <= 50; $m += 10)
+                                    <option value="{{ sprintf('%02d', $m) }}">{{ sprintf('%02d', $m) }}</option>
+                                @endfor
+                            </select>
+                            <select x-model="period" class="bg-transparent border-0 py-1.5 text-sm font-bold focus:ring-0 w-14 focus:outline-none text-slate-700">
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                            <input type="hidden" name="due_time" :value="formattedTime">
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -181,4 +221,50 @@
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const due_dateInput = document.getElementById('due_date');
+    const todayDate = "{{ date('Y-m-d') }}";
+    const todayDateTime = "{{ date('Y-m-d\TH:i') }}";
+
+    function validateDates() {
+        const dueTimeInput = document.getElementsByName('due_time')[0];
+
+        if (due_dateInput.value) {
+            let dueVal = due_dateInput.value;
+            const dueHasTime = dueTimeInput && dueTimeInput.value && dueTimeInput.closest('[x-show]').style.display !== 'none';
+            
+            if (dueHasTime) {
+                const combinedDue = dueVal + 'T' + dueTimeInput.value;
+                if (combinedDue < todayDateTime) {
+                    due_dateInput.setCustomValidity('Due date and time cannot be in the past.');
+                } else {
+                    due_dateInput.setCustomValidity('');
+                }
+            } else {
+                if (dueVal < todayDate) {
+                    due_dateInput.setCustomValidity('Due date cannot be in the past.');
+                } else {
+                    due_dateInput.setCustomValidity('');
+                }
+            }
+        } else {
+            due_dateInput.setCustomValidity('');
+        }
+    }
+
+    due_dateInput.addEventListener('change', validateDates);
+    
+    // Add event listeners for time inputs if they exist/toggle
+    document.addEventListener('change', (e) => {
+        if (e.target.name === 'due_time') {
+            validateDates();
+        }
+    });
+
+    // Initial validation check
+    validateDates();
+});
+</script>
 @endsection

@@ -85,6 +85,9 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
 
     // Project Management
     Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'show', 'update', 'destroy']);
+    Route::post('/projects/{project}/approve', [\App\Http\Controllers\ProjectController::class, 'approve'])->name('projects.approve');
+    Route::post('/projects/{project}/reject', [\App\Http\Controllers\ProjectController::class, 'reject'])->name('projects.reject');
+    Route::post('/projects/{project}/transfer-ownership', [\App\Http\Controllers\ProjectController::class, 'transferOwnership'])->name('projects.transferOwnership');
 
     // Timesheet / Calendar
     Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');

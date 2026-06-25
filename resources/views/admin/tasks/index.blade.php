@@ -166,7 +166,7 @@
                     <select name="status" onchange="document.getElementById('admin-task-filter-form').submit()"
                             class="shrink-0 py-2 px-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
                         <option value="">All Statuses</option>
-                        @foreach(['To Do','In Progress','In Review','Blocked','Done'] as $st)
+                        @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
                             <option value="{{ $st }}" @selected(request('status')===$st)>{{ $st }}</option>
                         @endforeach
                     </select>

@@ -1,0 +1,25 @@
+Enhance Project Management Workflow & Task Interface
+
+Detailed Summary of Changes:
+
+1. Project Request & Approval Workflow
+- Enabled Members and Space Admins to submit "Project Requests" (pending status).
+- Implemented a "My Project Requests" collapsible history table on the projects page for members, showing Pending, Approved, and Rejected statuses.
+- Enhanced the Workspace Owner's "Pending Project Approvals" section to always display (with a clean "All caught up" empty state), made it collapsible by default, and allowed clicking project rows to view details before approving/rejecting.
+- Ensured both collapsible tables (Requests and Approvals) are closed by default when loading the page (`x-data="{ open: false }"`).
+- Added the ability for creators to cancel (delete) their pending project requests.
+- Added the ability to delete rejected projects, while restricting edits and task additions for pending/rejected projects.
+
+2. Project Form Validations & Tweaks
+- Formatted Project creation to separate 'due_date' and optional 'due_time' fields (matching the Task creation format).
+- Added strict backend and frontend validation to prevent setting a Project Due Date in the past.
+
+3. Task Creation & Details Streamlining
+- Removed 'start_date' and 'start_time' inputs entirely from Task Creation and Editing pages, keeping only Due Date for a faster workflow.
+- Removed start date backend validations in `TaskController`.
+- Upgraded the Task Details page (`tasks/show.blade.php`) to display beautiful Location Badges above the task title, clearly indicating if a task belongs to a Space & Project, is a Standalone Project, or a Standalone Task.
+- Hidden the 'Start Date' row in the task details sidebar for newly created tasks, ensuring backward compatibility only for legacy tasks.
+
+4. Task Status Reordering & UI Fixes
+- Reordered the global status array hierarchy to: To Do, In Progress, In Review, Done, Blocked.
+- Increased the dropdown maximum height in the "My Tasks" inline-edit menu so that the "Done" status is fully visible without requiring manual scrolling, improving user experience.

@@ -17,7 +17,11 @@ return new class extends Migration
         });
 
         // Set workspace_id based on project's workspace if available
-        DB::statement('UPDATE tasks t INNER JOIN projects p ON t.project_id = p.id SET t.workspace_id = p.workspace_id WHERE t.project_id IS NOT NULL');
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('UPDATE tasks SET workspace_id = (SELECT workspace_id FROM projects WHERE projects.id = tasks.project_id) WHERE project_id IS NOT NULL');
+        } else {
+            DB::statement('UPDATE tasks t INNER JOIN projects p ON t.project_id = p.id SET t.workspace_id = p.workspace_id WHERE t.project_id IS NOT NULL');
+        }
     }
 
     /**

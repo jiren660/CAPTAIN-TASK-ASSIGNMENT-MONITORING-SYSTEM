@@ -34,6 +34,166 @@
         </div>
     </div>
 
+    {{-- ── Pending Approval Section (Owner Only) ─────────────────────── --}}
+    @if($isOwner)
+    <div x-data="{ open: false }" class="bg-white rounded-3xl border-2 border-orange-500 shadow-xl overflow-hidden transform transition-all duration-300 hover:shadow-2xl">
+        <button type="button" @click="open = !open" class="w-full px-8 py-5 border-b border-orange-100 bg-orange-50 flex items-center justify-between hover:bg-orange-100/60 transition-colors focus:outline-none">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-xl shadow-sm animate-pulse">
+                    <i class='bx bx-time-five'></i>
+                </div>
+                <div class="text-left">
+                    <h3 class="font-black text-lg text-orange-800">Pending Project Approvals</h3>
+                    <p class="text-[11px] font-bold text-orange-600 uppercase tracking-widest">{{ $pendingProjects->count() }} project{{ $pendingProjects->count() !== 1 ? 's' : '' }} awaiting your approval</p>
+                </div>
+            </div>
+            <i class='bx text-orange-400 text-xl transition-transform duration-300' :class="open ? 'bx-chevron-up' : 'bx-chevron-down'"></i>
+        </button>
+
+        <div x-show="open"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 -translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 translate-y-0"
+             x-transition:leave-end="opacity-0 -translate-y-2"
+             class="divide-y divide-orange-100/50">
+            
+            @forelse($pendingProjects as $pp)
+            <div class="px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-orange-50/20 transition-all duration-200 group">
+                <a href="{{ route('projects.show', $pp) }}" class="flex items-center gap-4 flex-1">
+                    <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 group-hover:bg-orange-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-300">
+                        <i class='bx bx-folder text-xl'></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-slate-800 text-sm group-hover:text-orange-600 transition-colors flex items-center gap-2">
+                            {{ $pp->name }}
+                            <i class='bx bx-link-external text-xs opacity-0 group-hover:opacity-100 transition-opacity'></i>
+                        </div>
+                        <div class="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-2 flex-wrap">
+                            <span>By: <strong>{{ $pp->creator?->first_name }} {{ $pp->creator?->last_name }}</strong></span>
+                            @if($pp->space)
+                            <span class="text-slate-300">·</span>
+                            <span>Space: <strong>{{ $pp->space->name }}</strong></span>
+                            @endif
+                            <span class="text-slate-300">·</span>
+                            <span>Submitted: {{ $pp->created_at->format('M d, Y g:i A') }}</span>
+                            @if($pp->due_date)
+                            <span class="text-slate-300">·</span>
+                            <span class="text-red-500 font-bold">Due: {{ $pp->due_date->format('M d, Y g:i A') }}</span>
+                            @endif
+                        </div>
+                        @if($pp->description)
+                        <p class="text-xs text-slate-400 mt-1 line-clamp-1">{{ $pp->description }}</p>
+                        @endif
+                    </div>
+                </a>
+                <div class="flex items-center gap-2 shrink-0">
+                    <form method="POST" action="{{ route('projects.approve', $pp) }}">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm transition-all hover:scale-105 cursor-pointer">
+                            <i class='bx bx-check text-sm'></i> Approve
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ route('projects.reject', $pp) }}">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-black shadow-sm transition-all hover:scale-105 cursor-pointer">
+                            <i class='bx bx-x text-sm'></i> Reject
+                        </button>
+                    </form>
+                </div>
+            </div>
+            @empty
+            <div class="px-8 py-8 text-center flex flex-col items-center justify-center">
+                <div class="w-16 h-16 rounded-full bg-orange-50 flex items-center justify-center text-orange-200 mb-3">
+                    <i class='bx bx-check-double text-3xl'></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-700">All caught up!</h4>
+                <p class="text-xs font-medium text-slate-400 mt-1">There are no pending project requests waiting for your approval.</p>
+            </div>
+            @endforelse
+        </div>
+    </div>
+    @endif
+
+    {{-- ── My Project Requests History (Collapsible) ─────────── --}}
+    @if(!$isOwner && $myProjectRequests->isNotEmpty())
+    <div x-data="{ open: false }" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden transform transition-all duration-300 hover:shadow-md">
+        {{-- Header (toggle) --}}
+        <button type="button" @click="open = !open"
+                class="w-full px-8 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between hover:bg-slate-100/60 transition-colors focus:outline-none">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shadow-sm">
+                    <i class='bx bx-history'></i>
+                </div>
+                <div class="text-left">
+                    <h3 class="font-black text-lg text-slate-800">My Project Requests</h3>
+                    <p class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">{{ $myProjectRequests->count() }} total submission{{ $myProjectRequests->count() !== 1 ? 's' : '' }}</p>
+                </div>
+            </div>
+            <i class='bx text-slate-400 text-xl transition-transform duration-300' :class="open ? 'bx-chevron-up' : 'bx-chevron-down'"></i>
+        </button>
+
+        {{-- Collapsible body --}}
+        <div x-show="open"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 -translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 translate-y-0"
+             x-transition:leave-end="opacity-0 -translate-y-2"
+             class="divide-y divide-slate-100">
+            @foreach($myProjectRequests as $pp)
+            @php
+                if($pp->approval_status === 'approved') {
+                    $statusColor = 'emerald'; $statusIcon = 'bx-check-double'; $statusLabel = 'Approved';
+                } elseif($pp->approval_status === 'rejected') {
+                    $statusColor = 'red'; $statusIcon = 'bx-x'; $statusLabel = 'Rejected';
+                } else {
+                    $statusColor = 'orange'; $statusIcon = 'bx-time-five'; $statusLabel = 'Pending';
+                }
+            @endphp
+            <a href="{{ route('projects.show', $pp) }}"
+               class="flex items-center justify-between gap-4 px-8 py-5 hover:bg-slate-50/70 transition-colors group">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 group-hover:bg-indigo-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-300">
+                        <i class='bx bx-folder text-xl'></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-slate-800 text-sm flex items-center gap-2 group-hover:text-indigo-700 transition-colors">
+                            <span>{{ $pp->name }}</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-{{$statusColor}}-100 text-{{$statusColor}}-700 border border-{{$statusColor}}-200">
+                                <i class='bx {{ $statusIcon }}'></i> {{ $statusLabel }}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-2 flex-wrap">
+                            @if($pp->space)
+                            <span>Space: <strong>{{ $pp->space->name }}</strong></span>
+                            <span class="text-slate-300">·</span>
+                            @endif
+                            <span>Submitted: {{ $pp->created_at->format('M d, Y g:i A') }}</span>
+                            @if($pp->updated_at != $pp->created_at && $pp->approval_status !== 'pending')
+                            <span class="text-slate-300">·</span>
+                            <span>Reviewed: {{ $pp->updated_at->format('M d, Y g:i A') }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                <div class="shrink-0 flex items-center gap-3">
+                    <span class="text-xs font-bold text-{{$statusColor}}-500 italic select-none">
+                        @if($pp->approval_status === 'pending') Awaiting owner review
+                        @elseif($pp->approval_status === 'approved') Added to your projects
+                        @else Request declined
+                        @endif
+                    </span>
+                    <i class='bx bx-chevron-right text-slate-400 text-lg group-hover:text-indigo-500 transition-colors'></i>
+                </div>
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     {{-- ── Spaces & Projects Grid ────────────────────────────────────────── --}}
     <div class="space-y-6">
         @forelse($spaces as $space)
@@ -99,7 +259,21 @@
                                         {{ $project->description ?: 'No description provided for this project.' }}
                                     </p>
                                     
-                                    <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
+                                    <div class="mt-3 flex items-center gap-2 flex-wrap">
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400">
+                                            <i class='bx bx-calendar-plus text-xs'></i>
+                                            {{ $project->created_at->format('M d, Y') }}
+                                        </span>
+                                        @if($project->due_date)
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-bold {{ $project->due_date->isPast() ? 'text-red-500' : 'text-slate-400' }}">
+                                            <span class="text-slate-300">·</span>
+                                            <i class='bx bx-alarm text-xs'></i>
+                                            Due {{ $project->due_date->format('M d, Y g:i A') }}
+                                        </span>
+                                        @endif
+                                    </div>
+
+                                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
                                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
                                             <i class='bx bx-task text-base text-slate-300'></i>
                                             <span>{{ $project->tasks()->count() }} Tasks</span>
@@ -158,12 +332,40 @@
 
                 <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                     @foreach($standaloneProjects as $project)
-                        <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+                        <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer"
+                             onclick="window.location='{{ route('projects.show', $project) }}'">
                             <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
                             <div class="relative z-10">
                                 <div class="flex justify-between items-start mb-4">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-50 text-amber-500 group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-50 text-amber-500 group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100 group-hover:border-amber-500">
                                         <i class='bx bx-folder'></i>
+                                    </div>
+                                    <div class="relative" x-data="{ open: false }" @click.stop>
+                                        <button @click="open = !open" @click.away="open = false" type="button" 
+                                                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer focus:outline-none" 
+                                                title="Project Actions">
+                                            <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                                        </button>
+                                        
+                                        <div x-show="open" x-cloak
+                                             x-transition:enter="transition ease-out duration-100"
+                                             x-transition:enter-start="transform opacity-0 scale-95"
+                                             x-transition:enter-end="transform opacity-100 scale-100"
+                                             x-transition:leave="transition ease-in duration-75"
+                                             x-transition:leave-start="transform opacity-100 scale-100"
+                                             x-transition:leave-end="transform opacity-0 scale-95"
+                                             class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
+                                            <button type="button" 
+                                                    @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '', action: '{{ route('projects.update', $project) }}' })"
+                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                                <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
+                                            </button>
+                                            <button type="button" 
+                                                    @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
+                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                                <i class='bx bx-trash text-sm text-red-500'></i> Delete Project
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{{ $project->name }}</h4>
@@ -175,9 +377,9 @@
                                         <i class='bx bx-task text-base text-slate-300'></i>
                                         <span>{{ $project->tasks()->count() }} Tasks</span>
                                     </div>
-                                    <a href="{{ route('tasks.index') }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
-                                        View Tasks <i class='bx bx-right-arrow-alt text-sm'></i>
-                                    </a>
+                                    <span class="text-xs font-bold text-amber-600 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
+                                        View Project <i class='bx bx-right-arrow-alt text-sm'></i>
+                                    </span>
                                 </div>
                             </div>
                         </div>
