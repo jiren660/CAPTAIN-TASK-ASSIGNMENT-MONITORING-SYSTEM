@@ -1180,7 +1180,7 @@
                                                     <span class="text-slate-600 ml-1">{{ $log->description }}</span>
                                                 </div>
                                                 <div class="text-xs text-slate-400 font-medium mt-1 flex items-center gap-1">
-                                                    <i class='bx bx-time'></i> {{ $log->created_at->format('M d, Y \a\t h:i A') }}
+                                                    <i class='bx bx-time'></i> {{ $log->created_at->timezone('+08:00')->format('M d, Y \a\t h:i A') }}
                                                 </div>
                                             </div>
                                         </div>
