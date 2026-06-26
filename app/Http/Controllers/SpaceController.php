@@ -246,4 +246,34 @@ class SpaceController extends Controller
         return redirect()->route('spaces.index')
                          ->with('success', 'Space "' . $spaceName . '" has been deleted. All members have been moved to Guest.');
     }
+
+    public function uploadLogo(Request $request, Space $space)
+    {
+        $workspace = $this->getActiveWorkspace();
+
+        if ($space->workspace_id !== $workspace->id) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        if ($workspace->pivot->workspace_role !== 'owner') {
+            return response()->json(['success' => false, 'message' => 'Only workspace owners can upload space profiles.'], 403);
+        }
+
+        $request->validate([
+            'logo' => 'required|image|max:10240', // 10MB max
+        ]);
+
+        if ($space->logo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($space->logo);
+        }
+
+        $path = $request->file('logo')->store('spaces/logos', 'public');
+        $space->update(['logo' => $path]);
+
+        return response()->json([
+            'success' => true,
+            'url' => \Illuminate\Support\Facades\Storage::url($path),
+            'message' => 'Space profile updated successfully!'
+        ]);
+    }
 }

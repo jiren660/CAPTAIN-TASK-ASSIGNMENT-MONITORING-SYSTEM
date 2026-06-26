@@ -276,19 +276,23 @@
                                         {{ $task->title }}
                                     </a>
                                     @if($task->subtasks->count())
-                                        <span class="text-[10px] font-bold text-slate-450 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-0.5" title="{{ $task->subtasks->count() }} Subtasks">
+                                        <span class="text-[10px] font-bold text-slate-450 bg-slate-100 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0" title="{{ $task->subtasks->count() }} Subtasks">
                                             <i class='bx bx-subdirectory-right'></i>{{ $task->subtasks->count() }}
                                         </span>
                                     @endif
+
+                                    <a href="{{ route('tasks.show', $task) }}" class="ml-auto opacity-0 group-hover:opacity-100 inline-flex items-center gap-1.5 px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-[10px] font-black text-indigo-600 uppercase tracking-wider transition-all shrink-0 shadow-sm focus:outline-none">
+                                        <i class='bx bx-expand-alt text-xs'></i> Open
+                                    </a>
                                 </div>
 
                                 {{-- Assignees --}}
                                 <div class="w-32 shrink-0 h-full flex items-center justify-center">
                                     <div class="flex items-center -space-x-2">
                                         @forelse($task->assignees->take(3) as $assignee)
-                                            <img class="w-7 h-7 rounded-full ring-2 ring-white border border-slate-200" 
-                                                 title="{{ $assignee->first_name }} {{ $assignee->last_name }}"
-                                                 src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'. $assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=56" alt="">
+                                            <div title="{{ $assignee->first_name }} {{ $assignee->last_name }}">
+                                                <x-avatar :user="$assignee" size="w-7 h-7 ring-2 ring-white" />
+                                            </div>
                                         @empty
                                             <span class="text-xs font-bold text-slate-300">—</span>
                                         @endforelse
@@ -299,7 +303,7 @@
                                 </div>
 
                                 {{-- Status --}}
-                                <div class="w-36 shrink-0 h-full relative" 
+                                <div class="w-36 shrink-0 h-full relative border-l border-r border-slate-200" 
                                      x-data="{ 
                                          open: false, 
                                          currentStatus: '{{ $task->status }}',
@@ -308,30 +312,42 @@
                                              this.open = !this.open;
                                              if (this.open) {
                                                  const rect = event.currentTarget.getBoundingClientRect();
+                                                 const spaceBelow = window.innerHeight - rect.bottom - 10;
+                                                 const spaceAbove = rect.top - 10;
+                                                 
                                                  this.dropdownPosition = {
-                                                     top: (rect.bottom + window.scrollY) + 'px',
-                                                     left: (rect.left + window.scrollX + rect.width/2) + 'px',
-                                                     width: '160px'
+                                                     left: (rect.left + rect.width/2) + 'px',
+                                                     width: '180px'
                                                  };
+                                                 
+                                                 if (spaceBelow >= 250 || spaceBelow > spaceAbove) {
+                                                     this.dropdownPosition.top = rect.bottom + 'px';
+                                                     this.dropdownPosition.bottom = 'auto';
+                                                     this.dropdownPosition.maxHeight = Math.min(300, Math.max(100, spaceBelow)) + 'px';
+                                                 } else {
+                                                     this.dropdownPosition.bottom = (window.innerHeight - rect.top) + 'px';
+                                                     this.dropdownPosition.top = 'auto';
+                                                     this.dropdownPosition.maxHeight = Math.min(300, Math.max(100, spaceAbove)) + 'px';
+                                                 }
                                              }
                                          }
                                      }">
-                                    <div class="flex items-center justify-center h-full w-full">
+                                    <div class="h-full w-full p-[2px]">
                                         <button type="button" @click="toggle($event)" 
                                                 :class="getStatusColor(currentStatus)"
-                                                class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wider uppercase transition-all hover:scale-105 active:scale-95 shadow-sm focus:outline-none">
+                                                class="w-full h-full flex items-center justify-center text-[11px] font-black tracking-widest uppercase transition-opacity hover:opacity-90 active:opacity-100 focus:outline-none">
                                             <span x-text="currentStatus"></span>
                                         </button>
                                     </div>
                                     
                                     <template x-teleport="body">
                                         <div x-show="open" @click.away="open = false" @scroll.window.capture="if ($event.target !== $el && !$el.contains($event.target)) open = false" @resize.window="open = false" x-cloak
-                                             :style="{ top: dropdownPosition.top, left: dropdownPosition.left, transform: 'translateX(-50%)', width: dropdownPosition.width }"
-                                             class="absolute z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-1 max-h-[200px] overflow-y-auto no-scrollbar">
+                                             :style="{ top: dropdownPosition.top, bottom: dropdownPosition.bottom, left: dropdownPosition.left, transform: 'translateX(-50%)', width: dropdownPosition.width, maxHeight: dropdownPosition.maxHeight }"
+                                             class="fixed z-50 bg-white border border-slate-200 shadow-2xl p-1.5 space-y-1 overflow-y-auto">
                                             @foreach(['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'] as $st)
                                                 <button type="button"
                                                         @click="updateTaskField('{{ $task->getRouteKey() }}', 'status', '{{ $st }}').then(() => { currentStatus = '{{ $st }}'; open = false; reloadTasksList(); })"
-                                                        class="w-full text-center py-1.5 px-3 rounded-lg text-[10px] font-black border uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer"
+                                                        class="w-full text-center py-2 px-3 text-[11px] font-black uppercase tracking-widest transition-opacity hover:opacity-90 active:opacity-100 cursor-pointer"
                                                         :class="getStatusColor('{{ $st }}')">
                                                     {{ $st }}
                                                 </button>
@@ -341,7 +357,7 @@
                                 </div>
 
                                 {{-- Priority --}}
-                                <div class="w-32 shrink-0 h-full relative"
+                                <div class="w-32 shrink-0 h-full relative border-r border-slate-200"
                                      x-data="{ 
                                          open: false, 
                                          currentPriority: '{{ $task->priority }}',
@@ -350,30 +366,42 @@
                                              this.open = !this.open;
                                              if (this.open) {
                                                  const rect = event.currentTarget.getBoundingClientRect();
+                                                 const spaceBelow = window.innerHeight - rect.bottom - 10;
+                                                 const spaceAbove = rect.top - 10;
+                                                 
                                                  this.dropdownPosition = {
-                                                     top: (rect.bottom + window.scrollY) + 'px',
-                                                     left: (rect.left + window.scrollX + rect.width/2) + 'px',
-                                                     width: '140px'
+                                                     left: (rect.left + rect.width/2) + 'px',
+                                                     width: '160px'
                                                  };
+                                                 
+                                                 if (spaceBelow >= 250 || spaceBelow > spaceAbove) {
+                                                     this.dropdownPosition.top = rect.bottom + 'px';
+                                                     this.dropdownPosition.bottom = 'auto';
+                                                     this.dropdownPosition.maxHeight = Math.min(300, Math.max(100, spaceBelow)) + 'px';
+                                                 } else {
+                                                     this.dropdownPosition.bottom = (window.innerHeight - rect.top) + 'px';
+                                                     this.dropdownPosition.top = 'auto';
+                                                     this.dropdownPosition.maxHeight = Math.min(300, Math.max(100, spaceAbove)) + 'px';
+                                                 }
                                              }
                                          }
                                      }">
-                                    <div class="flex items-center justify-center h-full w-full">
+                                    <div class="h-full w-full p-[2px]">
                                         <button type="button" @click="toggle($event)" 
                                                 :class="getPriorityColor(currentPriority)"
-                                                class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-[10px] font-black border tracking-wider uppercase transition-all hover:scale-105 active:scale-95 shadow-sm focus:outline-none">
+                                                class="w-full h-full flex items-center justify-center text-[11px] font-black tracking-widest uppercase transition-opacity hover:opacity-90 active:opacity-100 focus:outline-none">
                                             <span x-text="currentPriority === 'none' ? 'None' : currentPriority"></span>
                                         </button>
                                     </div>
 
                                     <template x-teleport="body">
                                         <div x-show="open" @click.away="open = false" @scroll.window.capture="if ($event.target !== $el && !$el.contains($event.target)) open = false" @resize.window="open = false" x-cloak
-                                             :style="{ top: dropdownPosition.top, left: dropdownPosition.left, transform: 'translateX(-50%)', width: dropdownPosition.width }"
-                                             class="absolute z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-1 max-h-[120px] overflow-y-auto no-scrollbar">
+                                             :style="{ top: dropdownPosition.top, bottom: dropdownPosition.bottom, left: dropdownPosition.left, transform: 'translateX(-50%)', width: dropdownPosition.width, maxHeight: dropdownPosition.maxHeight }"
+                                             class="fixed z-50 bg-white border border-slate-200 shadow-2xl p-1.5 space-y-1 overflow-y-auto">
                                             @foreach(['low', 'medium', 'high', 'urgent'] as $pr)
                                                 <button type="button"
                                                         @click="updateTaskField('{{ $task->getRouteKey() }}', 'priority', '{{ $pr }}').then(() => { currentPriority = '{{ $pr }}'; open = false; reloadTasksList(); })"
-                                                        class="w-full text-center py-1.5 px-3 rounded-lg text-[10px] font-black border uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer"
+                                                        class="w-full text-center py-2 px-3 text-[11px] font-black uppercase tracking-widest transition-opacity hover:opacity-90 active:opacity-100 cursor-pointer"
                                                         :class="getPriorityColor('{{ $pr }}')">
                                                     {{ ucfirst($pr) }}
                                                 </button>
@@ -602,9 +630,9 @@
                                   <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between select-none">
                                       <div class="flex items-center -space-x-1.5">
                                           @foreach($task->assignees->take(3) as $assignee)
-                                              <img class="w-6 h-6 rounded-full ring-2 ring-white border border-slate-200" 
-                                                   title="{{ $assignee->first_name }} {{ $assignee->last_name }}"
-                                                   src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'. $assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=48" alt="">
+                                              <div title="{{ $assignee->first_name }} {{ $assignee->last_name }}">
+                                                  <x-avatar :user="$assignee" size="w-6 h-6 ring-2 ring-white" textSize="text-[8px]" />
+                                              </div>
                                           @endforeach
                                           @if($task->assignees->count() > 3)
                                               <span class="w-6 h-6 rounded-full ring-2 ring-white bg-slate-200 text-slate-600 text-[8px] font-black flex items-center justify-center">+{{ $task->assignees->count()-3 }}</span>

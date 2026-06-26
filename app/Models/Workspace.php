@@ -12,7 +12,7 @@ class Workspace extends Model
     use HasFactory, HasHashid;
 
     protected $fillable = [
-        'name', 'slug', 'description', 'type',
+        'name', 'slug', 'description', 'type', 'logo',
         'join_code', 'allow_space_admin_add_members', 'allow_space_admin_add_guests', 'created_by',
     ];
 

@@ -1,7 +1,7 @@
 @php
     $user = auth()->user();
     $workspaces = $user ? $user->workspaces : collect();
-    $allWorkspaces = \App\Models\Workspace::select('id', 'name', 'type', 'description')->whereNotNull('name')->get();
+    $allWorkspaces = \App\Models\Workspace::select('id', 'name', 'type', 'description', 'logo')->whereNotNull('name')->get();
     $activeWorkspaceId = session('active_workspace_id');
     $activeWorkspace = $activeWorkspaceId 
         ? $workspaces->firstWhere('id', $activeWorkspaceId) 
@@ -23,23 +23,23 @@
         // Global color helpers for status/priority
         window.getStatusColor = function(status) {
             const map = {
-                'Done': 'bg-emerald-500 hover:bg-emerald-600 text-white',
-                'In Progress': 'bg-blue-500 hover:bg-blue-600 text-white',
-                'In Review': 'bg-purple-500 hover:bg-purple-600 text-white',
-                'Blocked': 'bg-red-500 hover:bg-red-600 text-white',
-                'To Do': 'bg-slate-400 hover:bg-slate-500 text-white'
+                'Done': 'bg-[#00c875] text-white',
+                'In Progress': 'bg-[#fdab3d] text-white',
+                'In Review': 'bg-[#579bfc] text-white',
+                'Blocked': 'bg-[#e2445c] text-white',
+                'To Do': 'bg-[#7b8192] text-white'
             };
-            return map[status] || 'bg-slate-400 hover:bg-slate-500 text-white';
+            return map[status] || 'bg-[#7b8192] text-white';
         };
 
         window.getPriorityColor = function(priority) {
             const map = {
-                'urgent': 'bg-red-500 hover:bg-red-600 text-white',
-                'high': 'bg-orange-400 hover:bg-orange-500 text-white',
-                'medium': 'bg-amber-400 hover:bg-amber-500 text-white',
-                'low': 'bg-sky-400 hover:bg-sky-500 text-white'
+                'urgent': 'bg-[#e2445c] text-white',
+                'high': 'bg-[#fdab3d] text-white',
+                'medium': 'bg-[#a25ddc] text-white',
+                'low': 'bg-[#579bfc] text-white'
             };
-            return map[priority] || 'bg-slate-300 hover:bg-slate-400 text-white';
+            return map[priority] || 'bg-[#7b8192] text-white';
         };
     </script>
     <style>
@@ -90,9 +90,9 @@
                             @endphp
                             <span class="text-xs font-bold text-slate-500 capitalize">{{ $displayRole }}</span>
                         </div>
-                        <button class="flex text-sm border-2 border-transparent rounded-full focus:outline-none focus:border-slate-300 transition">
-                            <img class="h-8 w-8 rounded-full" src="https://ui-avatars.com/api/?name={{ urlencode($user->first_name . '+' . $user->last_name) }}&background=e0e7ff&color=4f46e5" alt="">
-                        </button>
+                        <a href="{{ route('profile.edit') }}" data-nav-link class="flex text-sm border-2 border-transparent rounded-full focus:outline-none focus:border-slate-300 transition">
+                            <x-avatar :user="$user" size="w-8 h-8" />
+                        </a>
                     </div>
                 </div>
             </div>
@@ -161,6 +161,59 @@
             </div>
         </div>
     </div>
+    
+    <!-- Profile Picture Prompt Modal -->
+    @if(session()->pull('just_logged_in') && !$user->profile_picture)
+        <div x-data="{ open: true }"
+             x-cloak
+             @keydown.escape.window="open = false"
+             class="relative z-[100]"
+             aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            
+            <div x-show="open"
+                 x-transition:enter="ease-out duration-300"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 x-transition:leave="ease-in duration-200"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"></div>
+
+            <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+                <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                    <div x-show="open"
+                         @click.away="open = false"
+                         x-transition:enter="ease-out duration-300"
+                         x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                         x-transition:leave="ease-in duration-200"
+                         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                         class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                        
+                        <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4 text-center">
+                            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 mb-4">
+                                <i class='bx bx-user-circle text-4xl text-indigo-600'></i>
+                            </div>
+                            <h3 class="text-xl font-black text-slate-800 mb-2" id="modal-title">Missing Profile Picture!</h3>
+                            <p class="text-sm font-medium text-slate-500">
+                                It seems you don't have a profile pic. Add one to be recognized!
+                            </p>
+                        </div>
+                        <div class="bg-slate-50 px-4 py-4 sm:flex sm:flex-row-reverse sm:px-6">
+                            <a href="{{ route('profile.edit') }}" class="inline-flex w-full justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 sm:ml-3 sm:w-auto transition-colors">
+                                OK, let's add one
+                            </a>
+                            <button type="button" @click="open = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">
+                                Skip for now
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <!-- Global Snackbar -->
     <div x-data="{ 
             show: {{ session()->has('success') || session()->has('error') ? 'true' : 'false' }}, 

@@ -110,8 +110,7 @@
                 @forelse($topAssignees->where('tasks_count','>',0) as $i => $assignee)
                 <div class="px-6 py-4 flex items-center gap-4 hover:bg-slate-50 transition-colors">
                     <span class="text-xs font-black text-slate-300 w-5 shrink-0 text-center">#{{ $i+1 }}</span>
-                    <img src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
-                         class="w-9 h-9 rounded-full border border-slate-200 shrink-0" alt="">
+                    <x-avatar :user="$assignee" size="w-9 h-9 border border-slate-200" />
                     <div class="flex-1 min-w-0">
                         <div class="font-bold text-slate-900 truncate">{{ $assignee->first_name }} {{ $assignee->last_name }}</div>
                         <div class="text-sm font-bold text-slate-500 truncate">{{ $assignee->email }}</div>
@@ -255,9 +254,9 @@
                 {{-- Assignees --}}
                 <div class="hidden lg:flex items-center -space-x-2 shrink-0">
                     @forelse($task->assignees->take(3) as $assignee)
-                        <img class="w-7 h-7 rounded-full ring-2 ring-white border border-slate-200"
-                             title="{{ $assignee->first_name }} {{ $assignee->last_name }}"
-                             src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=56" alt="">
+                        <div title="{{ $assignee->first_name }} {{ $assignee->last_name }}">
+                            <x-avatar :user="$assignee" size="w-7 h-7 ring-2 ring-white border border-slate-200" textSize="text-[10px]" />
+                        </div>
                     @empty
                         <span class="text-xs font-bold text-slate-300">—</span>
                     @endforelse

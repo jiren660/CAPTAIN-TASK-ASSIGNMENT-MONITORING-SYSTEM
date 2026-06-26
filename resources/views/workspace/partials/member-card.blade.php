@@ -40,8 +40,7 @@ $fullName   = addslashes($member->first_name . ' ' . $member->last_name);
      data-space-role="{{ $spaceRole ?? '' }}">
 
     {{-- Avatar --}}
-    <img src="https://ui-avatars.com/api/?name={{ urlencode($member->first_name . '+' . $member->last_name) }}&background=e0e7ff&color=4f46e5&size=64"
-         class="w-8 h-8 rounded-full shrink-0 ring-2 ring-white" alt="">
+    <x-avatar :user="$member" size="w-8 h-8 ring-2 ring-white" />
 
     {{-- Name + badge --}}
     <div class="flex-1 min-w-0">

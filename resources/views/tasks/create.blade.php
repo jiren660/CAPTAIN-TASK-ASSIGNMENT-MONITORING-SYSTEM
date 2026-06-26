@@ -158,7 +158,7 @@
                             id: {{ $member->id }},
                             name: '{{ addslashes($member->first_name . ' ' . $member->last_name) }}',
                             email: '{{ addslashes($member->email) }}',
-                            avatar: 'https://ui-avatars.com/api/?name={{ urlencode($member->first_name.'+'.$member->last_name) }}&background=e0e7ff&color=4f46e5&size=56',
+                            avatar_html: `{!! addslashes(view('components.avatar', ['user' => $member, 'size' => 'w-7 h-7', 'textSize' => 'text-[10px]'])->render()) !!}`,
                             selected: {{ in_array($member->id, $assignedIds) ? 'true' : 'false' }}
                         },
                         @endforeach
@@ -185,7 +185,7 @@
                                  class="flex items-center justify-between px-3 py-2 rounded-xl border cursor-pointer select-none transition-all duration-150">
                                 
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <img :src="member.avatar" class="w-7 h-7 rounded-full shrink-0 border border-slate-100" alt="">
+                                    <div x-html="member.avatar_html"></div>
                                     <div class="min-w-0">
                                         <div class="text-sm font-bold text-slate-800 truncate" x-text="member.name"></div>
                                         <div class="text-[11px] font-bold text-slate-400 truncate" x-text="member.email"></div>

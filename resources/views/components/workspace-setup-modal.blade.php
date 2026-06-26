@@ -211,11 +211,15 @@ if (modalSearchInput) {
 
         matches.forEach(ws => {
             const initials = ws.name.substring(0, 2).toUpperCase();
+            const avatarHtml = ws.logo 
+                ? `<img src="{{ Storage::url('') }}${ws.logo}" class="w-8 h-8 rounded-lg object-cover shrink-0" alt="Logo">`
+                : `<div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-xs shrink-0">${initials}</div>`;
+
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-indigo-50 transition-colors';
             item.innerHTML = `
-                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-xs flex-shrink-0">${initials}</div>
+                ${avatarHtml}
                 <div>
                     <div class="font-bold text-sm text-slate-900">${ws.name}</div>
                     <div class="text-xs text-slate-500 capitalize font-medium">${ws.type} workspace ${ws.description ? '· ' + ws.description.substring(0,40) : ''}</div>
@@ -237,7 +241,14 @@ if (modalSearchInput) {
 
 function selectModalWorkspace(ws) {
     document.getElementById('modal-selected-workspace-id').value = ws.id;
-    document.getElementById('modal-preview-initials').textContent = ws.name.substring(0, 2).toUpperCase();
+    const previewContainer = document.getElementById('modal-preview-initials');
+    if (ws.logo) {
+        previewContainer.innerHTML = `<img src="{{ Storage::url('') }}${ws.logo}" class="w-full h-full rounded-lg object-cover">`;
+        previewContainer.className = "w-8 h-8 rounded-lg flex-shrink-0";
+    } else {
+        previewContainer.innerHTML = ws.name.substring(0, 2).toUpperCase();
+        previewContainer.className = "w-8 h-8 rounded-lg bg-indigo-200 text-indigo-800 flex items-center justify-center font-black text-xs flex-shrink-0";
+    }
     document.getElementById('modal-preview-name').textContent = ws.name;
     document.getElementById('modal-preview-type').textContent = ws.type + (ws.description ? ' · ' + ws.description.substring(0, 50) : '');
     document.getElementById('modal-selected-workspace-preview').classList.remove('hidden');

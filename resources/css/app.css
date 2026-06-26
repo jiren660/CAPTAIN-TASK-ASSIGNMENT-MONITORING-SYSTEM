@@ -61,3 +61,8 @@
     scrollbar-width: none;  /* Firefox */
 }
 
+/* Make CropperJS display a circular crop mask */
+.cropper-view-box,
+.cropper-face {
+    border-radius: 50%;
+}

@@ -12,9 +12,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('tasks', function (Blueprint $table) {
-            $table->foreignId('workspace_id')->nullable()->after('id')->constrained('workspaces')->cascadeOnDelete();
-        });
+        if (!Schema::hasColumn('tasks', 'workspace_id')) {
+            Schema::table('tasks', function (Blueprint $table) {
+                $table->foreignId('workspace_id')->nullable()->after('id')->constrained('workspaces')->cascadeOnDelete();
+            });
+        }
 
         // Set workspace_id based on project's workspace if available
         if (DB::getDriverName() === 'sqlite') {

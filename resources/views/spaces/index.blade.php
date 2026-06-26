@@ -46,8 +46,20 @@
                 
                 <div class="relative z-10 flex-1 flex flex-col">
                     <div class="flex justify-between items-start mb-4">
-                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center text-xl font-black transition-colors duration-300 shadow-sm border border-indigo-100 group-hover:border-indigo-500">
-                            {{ strtoupper(substr($space->name, 0, 1)) }}
+                        <div class="relative w-12 h-12 rounded-full overflow-hidden shadow-sm shrink-0 border border-slate-200" 
+                             x-data="{ logoUrl: '{{ $space->logo ? Storage::url($space->logo) : '' }}' }" 
+                             @space-logo-updated-{{ $space->id }}.window="logoUrl = $event.detail.url">
+                            
+                            <template x-if="logoUrl">
+                                <img :src="logoUrl" class="w-full h-full object-cover" alt="Space Logo">
+                            </template>
+                            
+                            <template x-if="!logoUrl">
+                                <div class="w-full h-full bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center text-xl font-black transition-colors duration-300">
+                                    {{ strtoupper(substr($space->name, 0, 1)) }}
+                                </div>
+                            </template>
+
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold shadow-sm select-none">

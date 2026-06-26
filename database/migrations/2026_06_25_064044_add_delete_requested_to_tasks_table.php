@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tasks', function (Blueprint $table) {
-            //
+            if (!Schema::hasColumn('tasks', 'delete_requested')) {
+                $table->boolean('delete_requested')->default(false);
+            }
         });
     }
 

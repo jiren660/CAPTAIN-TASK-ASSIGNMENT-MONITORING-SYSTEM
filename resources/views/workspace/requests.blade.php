@@ -24,9 +24,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             @forelse($requests as $req)
                 <div class="px-6 py-5 flex items-start gap-4 {{ !$loop->last ? 'border-b border-slate-100' : '' }}">
-                    <img class="w-10 h-10 rounded-full flex-shrink-0"
-                         src="https://ui-avatars.com/api/?name={{ urlencode($req->user->first_name . '+' . $req->user->last_name) }}&background=e0e7ff&color=4f46e5"
-                         alt="">
+                    <x-avatar :user="$req->user" size="w-10 h-10" />
                     <div class="flex-1 min-w-0">
                         <div class="font-bold text-slate-900">{{ $req->user->first_name }} {{ $req->user->last_name }}</div>
                         <div class="text-sm text-slate-500 font-medium">{{ $req->user->email }}</div>

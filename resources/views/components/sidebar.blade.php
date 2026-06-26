@@ -14,7 +14,11 @@
                 <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Workspace</p>
                 @if($activeWorkspace)
                     <div id="workspace-dropdown-button" class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors shadow-sm">
-                        <div class="w-6 h-6 rounded bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">{{ strtoupper(substr($activeWorkspace->name, 0, 2)) }}</div>
+                        @if($activeWorkspace->logo)
+                            <img src="{{ Storage::url($activeWorkspace->logo) }}" alt="Logo" class="w-6 h-6 rounded object-cover shrink-0">
+                        @else
+                            <div class="w-6 h-6 rounded bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">{{ strtoupper(substr($activeWorkspace->name, 0, 2)) }}</div>
+                        @endif
                         <span class="font-bold text-sm text-slate-800 flex-1 truncate">{{ $activeWorkspace->name }}</span>
                         <i class='bx bx-chevron-down text-slate-400'></i>
                     </div>
@@ -26,7 +30,11 @@
                                     <form method="POST" action="{{ route('workspace.switch', $ws) }}">
                                         @csrf
                                         <button type="submit" class="w-full text-left flex items-center gap-2 px-3 py-2 hover:bg-slate-50 transition-colors">
-                                            <div class="w-6 h-6 rounded bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs">{{ strtoupper(substr($ws->name, 0, 2)) }}</div>
+                                            @if($ws->logo)
+                                                <img src="{{ Storage::url($ws->logo) }}" alt="Logo" class="w-6 h-6 rounded object-cover shrink-0">
+                                            @else
+                                                <div class="w-6 h-6 rounded bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs shrink-0">{{ strtoupper(substr($ws->name, 0, 2)) }}</div>
+                                            @endif
                                             <span class="font-bold text-sm text-slate-700 flex-1 truncate">{{ $ws->name }}</span>
                                         </button>
                                     </form>

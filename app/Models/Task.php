@@ -59,6 +59,11 @@ class Task extends Model
         return $this->hasMany(TaskComment::class);
     }
 
+    public function logs()
+    {
+        return $this->hasMany(TaskLog::class);
+    }
+
     public function tags()
     {
         return $this->belongsToMany(Tag::class, 'task_tags');

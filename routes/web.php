@@ -38,6 +38,11 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
 
+    // Profile Management
+    Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/picture', [\App\Http\Controllers\ProfileController::class, 'updatePicture'])->name('profile.picture.update');
+
     // Workspace member management (owner only)
     Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
         Route::get('/members', [\App\Http\Controllers\WorkspaceMemberController::class, 'index'])
@@ -56,6 +61,8 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
              ->name('members.remove');
         Route::post('/settings', [\App\Http\Controllers\WorkspaceMemberController::class, 'updateSettings'])
              ->name('settings.update');
+        Route::post('/logo', [\App\Http\Controllers\WorkspaceMemberController::class, 'uploadLogo'])
+             ->name('logo.upload');
         Route::post('/members/{user}/transfer-space', [\App\Http\Controllers\WorkspaceMemberController::class, 'transferSpace'])
              ->name('members.transferSpace');
     });
@@ -70,6 +77,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
         Route::post('/{space}/members', [\App\Http\Controllers\SpaceController::class, 'addMember'])->name('members.add');
         Route::post('/{space}/members/{user}/role', [\App\Http\Controllers\SpaceController::class, 'updateRole'])->name('members.role');
         Route::delete('/{space}/members/{user}', [\App\Http\Controllers\SpaceController::class, 'removeMember'])->name('members.remove');
+        Route::post('/{space}/logo', [\App\Http\Controllers\SpaceController::class, 'uploadLogo'])->name('logo');
         Route::delete('/{space}', [\App\Http\Controllers\SpaceController::class, 'destroy'])->name('destroy');
     });
 
@@ -88,6 +96,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::post('/projects/{project}/approve', [\App\Http\Controllers\ProjectController::class, 'approve'])->name('projects.approve');
     Route::post('/projects/{project}/reject', [\App\Http\Controllers\ProjectController::class, 'reject'])->name('projects.reject');
     Route::post('/projects/{project}/transfer-ownership', [\App\Http\Controllers\ProjectController::class, 'transferOwnership'])->name('projects.transferOwnership');
+    Route::post('/projects/{project}/thumbnail', [\App\Http\Controllers\ProjectController::class, 'uploadThumbnail'])->name('projects.thumbnail.upload');
 
     // Timesheet / Calendar
     Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');

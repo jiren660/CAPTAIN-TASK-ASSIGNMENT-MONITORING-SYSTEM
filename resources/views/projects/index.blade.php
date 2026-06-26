@@ -213,58 +213,61 @@
 
                     <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                         @foreach($space->projects as $project)
-                            <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer"
+                            <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer h-[340px]"
                                  onclick="window.location='{{ route('projects.show', $project) }}'">
-                                {{-- Background Glow --}}
-                                <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
                                 
-                                <div class="relative z-10">
-                                    <div class="flex justify-between items-start mb-4">
-                                        <div class="w-12 h-12 rounded-xl bg-slate-50 text-slate-600 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100 group-hover:border-indigo-500">
-                                            <i class='bx bx-folder'></i>
-                                        </div>
-                                        <div class="relative" x-data="{ open: false }" @click.stop>
-                                            <button @click="open = !open" @click.away="open = false" type="button" 
-                                                    class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer focus:outline-none" 
-                                                    title="Project Actions">
-                                                <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                                {{-- Project Thumbnail Cover or Placeholder --}}
+                                @if($project->thumbnail)
+                                    <div class="h-1/2 w-full bg-slate-100 shrink-0 relative border-b border-slate-100">
+                                        <img src="{{ Storage::url($project->thumbnail) }}" class="w-full h-full object-cover" alt="">
+                                    </div>
+                                @else
+                                    <div class="h-1/2 w-full bg-gradient-to-br from-indigo-500 to-purple-600 shrink-0 flex items-center justify-center relative border-b border-slate-100">
+                                        <i class='bx bx-folder text-5xl text-white/30'></i>
+                                    </div>
+                                @endif
+                                
+                                <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden">
+                                    <div class="absolute top-4 right-4" x-data="{ open: false }" @click.stop>
+                                        <button @click="open = !open" @click.away="open = false" type="button" 
+                                                class="w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer focus:outline-none" 
+                                                title="Project Actions">
+                                            <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                                        </button>
+                                        
+                                        <div x-show="open" x-cloak
+                                             x-transition:enter="transition ease-out duration-100"
+                                             x-transition:enter-start="transform opacity-0 scale-95"
+                                             x-transition:enter-end="transform opacity-100 scale-100"
+                                             x-transition:leave="transition ease-in duration-75"
+                                             x-transition:leave-start="transform opacity-100 scale-100"
+                                             x-transition:leave-end="transform opacity-0 scale-95"
+                                             class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
+                                            <button type="button" 
+                                                    @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', action: '{{ route('projects.update', $project) }}' })"
+                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                                <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
                                             </button>
-                                            
-                                            <div x-show="open" x-cloak
-                                                 x-transition:enter="transition ease-out duration-100"
-                                                 x-transition:enter-start="transform opacity-0 scale-95"
-                                                 x-transition:enter-end="transform opacity-100 scale-100"
-                                                 x-transition:leave="transition ease-in duration-75"
-                                                 x-transition:leave-start="transform opacity-100 scale-100"
-                                                 x-transition:leave-end="transform opacity-0 scale-95"
-                                                 class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
-                                                <button type="button" 
-                                                        @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', action: '{{ route('projects.update', $project) }}' })"
-                                                        class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
-                                                    <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
-                                                </button>
-                                                <button type="button" 
-                                                        @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
-                                                        class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
-                                                    <i class='bx bx-trash text-sm text-red-500'></i> Delete Project
-                                                </button>
-                                            </div>
+                                            <button type="button" 
+                                                    @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
+                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                                <i class='bx bx-trash text-sm text-red-500'></i> Delete Project
+                                            </button>
                                         </div>
                                     </div>
                                     
-                                    <div class="block mb-2">
+                                    <div class="block mb-2 pr-8">
                                         <h4 class="font-black text-lg text-slate-800 group-hover:text-indigo-600 transition-colors">{{ $project->name }}</h4>
                                     </div>
-                                    <p class="text-sm font-medium text-slate-500 line-clamp-2 min-h-[40px]">
+                                    <p class="text-sm font-medium text-slate-500 line-clamp-2">
                                         {{ $project->description ?: 'No description provided for this project.' }}
                                     </p>
                                     
-                                    <div class="mt-3 flex items-center gap-2 flex-wrap">
+                                    <div class="mt-auto flex items-center gap-2 flex-wrap pt-2">
                                         <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400">
                                             <i class='bx bx-calendar-plus text-xs'></i>
                                             {{ $project->created_at->format('M d, Y') }}
-                                        </span>
-                                        @if($project->due_date)
+                            @if($project->due_date)
                                         <span class="inline-flex items-center gap-1 text-[10px] font-bold {{ $project->due_date->isPast() ? 'text-red-500' : 'text-slate-400' }}">
                                             <span class="text-slate-300">·</span>
                                             <i class='bx bx-alarm text-xs'></i>
@@ -273,7 +276,7 @@
                                         @endif
                                     </div>
 
-                                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+                                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
                                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
                                             <i class='bx bx-task text-base text-slate-300'></i>
                                             <span>{{ $project->tasks()->count() }} Tasks</span>
@@ -332,47 +335,56 @@
 
                 <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                     @foreach($standaloneProjects as $project)
-                        <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer"
+                        <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer h-[340px]"
                              onclick="window.location='{{ route('projects.show', $project) }}'">
-                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
-                            <div class="relative z-10">
-                                <div class="flex justify-between items-start mb-4">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-50 text-amber-500 group-hover:bg-amber-500 group-hover:text-white flex items-center justify-center text-2xl transition-colors duration-300 shadow-sm border border-slate-100 group-hover:border-amber-500">
-                                        <i class='bx bx-folder'></i>
-                                    </div>
-                                    <div class="relative" x-data="{ open: false }" @click.stop>
-                                        <button @click="open = !open" @click.away="open = false" type="button" 
-                                                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer focus:outline-none" 
-                                                title="Project Actions">
-                                            <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                            
+                            {{-- Project Thumbnail Cover or Placeholder --}}
+                            @if($project->thumbnail)
+                                <div class="h-1/2 w-full bg-slate-100 shrink-0 relative border-b border-slate-100">
+                                    <img src="{{ Storage::url($project->thumbnail) }}" class="w-full h-full object-cover" alt="">
+                                </div>
+                            @else
+                                <div class="h-1/2 w-full bg-gradient-to-br from-amber-500 to-orange-600 shrink-0 flex items-center justify-center relative border-b border-slate-100">
+                                    <i class='bx bx-folder text-5xl text-white/30'></i>
+                                </div>
+                            @endif
+                            
+                            <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden">
+                                <div class="absolute top-4 right-4" x-data="{ open: false }" @click.stop>
+                                    <button @click="open = !open" @click.away="open = false" type="button" 
+                                            class="w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer focus:outline-none" 
+                                            title="Project Actions">
+                                        <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                                    </button>
+                                    
+                                    <div x-show="open" x-cloak
+                                         x-transition:enter="transition ease-out duration-100"
+                                         x-transition:enter-start="transform opacity-0 scale-95"
+                                         x-transition:enter-end="transform opacity-100 scale-100"
+                                         x-transition:leave="transition ease-in duration-75"
+                                         x-transition:leave-start="transform opacity-100 scale-100"
+                                         x-transition:leave-end="transform opacity-0 scale-95"
+                                         class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
+                                        <button type="button" 
+                                                @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '', action: '{{ route('projects.update', $project) }}' })"
+                                                class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                            <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
                                         </button>
-                                        
-                                        <div x-show="open" x-cloak
-                                             x-transition:enter="transition ease-out duration-100"
-                                             x-transition:enter-start="transform opacity-0 scale-95"
-                                             x-transition:enter-end="transform opacity-100 scale-100"
-                                             x-transition:leave="transition ease-in duration-75"
-                                             x-transition:leave-start="transform opacity-100 scale-100"
-                                             x-transition:leave-end="transform opacity-0 scale-95"
-                                             class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
-                                            <button type="button" 
-                                                    @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '', action: '{{ route('projects.update', $project) }}' })"
-                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
-                                                <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
-                                            </button>
-                                            <button type="button" 
-                                                    @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
-                                                    class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
-                                                <i class='bx bx-trash text-sm text-red-500'></i> Delete Project
-                                            </button>
-                                        </div>
+                                        <button type="button" 
+                                                @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
+                                                class="w-full text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
+                                            <i class='bx bx-trash text-sm text-red-500'></i> Delete Project
+                                        </button>
                                     </div>
                                 </div>
-                                <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{{ $project->name }}</h4>
-                                <p class="text-sm font-medium text-slate-500 line-clamp-2 min-h-[40px]">
+                                
+                                <div class="block mb-2 pr-8">
+                                    <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{{ $project->name }}</h4>
+                                </div>
+                                <p class="text-sm font-medium text-slate-500 line-clamp-2">
                                     {{ $project->description ?: 'No description provided for this project.' }}
                                 </p>
-                                <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between">
+                                <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between">
                                     <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
                                         <i class='bx bx-task text-base text-slate-300'></i>
                                         <span>{{ $project->tasks()->count() }} Tasks</span>
@@ -380,6 +392,7 @@
                                     <span class="text-xs font-bold text-amber-600 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
                                         View Project <i class='bx bx-right-arrow-alt text-sm'></i>
                                     </span>
+                                </div>
                                 </div>
                             </div>
                         </div>

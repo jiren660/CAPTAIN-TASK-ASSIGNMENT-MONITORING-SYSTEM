@@ -56,8 +56,7 @@
                         <td class="py-4 px-6">
                             @if($owner)
                                 <div class="flex items-center gap-2">
-                                    <img class="w-6 h-6 rounded-full"
-                                         src="https://ui-avatars.com/api/?name={{ urlencode($owner->first_name . '+' . $owner->last_name) }}&background=e0e7ff&color=4f46e5&size=32" alt="">
+                                    <x-avatar :user="$owner" size="w-8 h-8" />
                                     <span class="text-sm font-bold text-slate-800">{{ $owner->first_name }} {{ $owner->last_name }}</span>
                                 </div>
                             @else
@@ -125,7 +124,7 @@
                     </div>
                     <input type="hidden" name="owner_id" id="admin-owner-id">
                     <div id="admin-owner-selected" class="hidden mt-2 flex items-center gap-2 px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-xl">
-                        <img id="admin-owner-avatar" src="" class="w-6 h-6 rounded-full" alt="">
+                        <div id="admin-owner-avatar-container"></div>
                         <span id="admin-owner-name" class="text-sm font-bold text-indigo-800 flex-1"></span>
                         <button type="button" onclick="clearOwner()" class="text-indigo-400 hover:text-indigo-700"><i class='bx bx-x'></i></button>
                     </div>
@@ -165,16 +164,24 @@
                 ownerResults.innerHTML = '<div class="px-4 py-3 text-sm text-slate-400 font-medium">No users found.</div>';
             } else {
                 users.forEach(user => {
+                    const avatarUrl = user.profile_picture ? `/storage/${user.profile_picture}` : '';
                     const initials = (user.first_name[0] + user.last_name[0]).toUpperCase();
-                    const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.first_name + '+' + user.last_name)}&background=e0e7ff&color=4f46e5&size=32`;
+                    let avatarHtml = '';
+                    if (avatarUrl) {
+                        avatarHtml = `<img src="${avatarUrl}" class="w-7 h-7 rounded-full object-cover">`;
+                    } else {
+                        avatarHtml = `<div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-bold">${initials}</div>`;
+                    }
+
                     const item = document.createElement('button');
                     item.type = 'button';
                     item.className = 'w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-indigo-50 transition-colors';
-                    item.innerHTML = `<img src="${avatarUrl}" class="w-7 h-7 rounded-full"><div><div class="font-bold text-sm text-slate-900">${user.first_name} ${user.last_name}</div><div class="text-xs text-slate-400 font-medium">${user.email}</div></div>`;
+                    item.innerHTML = `${avatarHtml}<div><div class="font-bold text-sm text-slate-900">${user.first_name} ${user.last_name}</div><div class="text-xs text-slate-400 font-medium">${user.email}</div></div>`;
                     item.addEventListener('click', () => {
                         ownerIdInput.value = user.id;
                         ownerName.textContent = user.first_name + ' ' + user.last_name;
-                        ownerAvatar.src = avatarUrl;
+                        let selectedAvatarHtml = avatarUrl ? `<img src="${avatarUrl}" class="w-6 h-6 rounded-full object-cover">` : `<div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[9px] font-bold">${initials}</div>`;
+                        document.getElementById('admin-owner-avatar-container').innerHTML = selectedAvatarHtml;
                         ownerSelected.classList.remove('hidden');
                         ownerSearch.value = '';
                         ownerResults.classList.add('hidden');

@@ -3,6 +3,10 @@
 @section('header_title', 'Project Details')
 
 @section('content')
+<!-- Cropper.js CSS & JS -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
 <div class="max-w-7xl mx-auto space-y-6 pb-12">
     {{-- ── Back Button ────────────────────────────────────────────────── --}}
     <div class="flex items-center">
@@ -18,18 +22,43 @@
         <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
         
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-                @if($project->space)
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest mb-3 border border-white/10">
-                    <i class='bx bx-folder'></i> {{ $project->space->name }}
-                </span>
-                @endif
-                <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
-                    {{ $project->name }}
-                </h1>
-                <p class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl">
-                    {{ $project->description ?: 'No description provided.' }}
-                </p>
+            <div class="flex items-center gap-6">
+                <!-- Thumbnail -->
+                <div class="relative group w-24 h-24 shrink-0 rounded-full overflow-hidden shadow-sm border-4 border-white/20 bg-indigo-900/50" 
+                     x-data="{ logoUrl: '{{ $project->thumbnail ? Storage::url($project->thumbnail) : '' }}' }"
+                     @project-thumbnail-updated-{{ $project->id }}.window="logoUrl = $event.detail.url">
+                    
+                    <template x-if="logoUrl">
+                        <img :src="logoUrl" class="w-full h-full object-cover" alt="Project Thumbnail">
+                    </template>
+                    
+                    <template x-if="!logoUrl">
+                        <div class="w-full h-full flex items-center justify-center text-4xl font-black text-indigo-200">
+                            {{ strtoupper(substr($project->name, 0, 1)) }}
+                        </div>
+                    </template>
+
+                    @if($isCreator || $isOwner)
+                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer backdrop-blur-sm"
+                         @click="$dispatch('open-project-logo-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', action: '{{ route('projects.thumbnail.upload', $project) }}' })" title="Upload Thumbnail">
+                        <i class='bx bx-camera text-white text-2xl'></i>
+                    </div>
+                    @endif
+                </div>
+
+                <div>
+                    @if($project->space)
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest mb-3 border border-white/10">
+                        <i class='bx bx-folder'></i> {{ $project->space->name }}
+                    </span>
+                    @endif
+                    <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
+                        {{ $project->name }}
+                    </h1>
+                    <p class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl">
+                        {{ $project->description ?: 'No description provided.' }}
+                    </p>
+                </div>
             </div>
             
             <div class="flex items-center gap-3 shrink-0">
@@ -217,10 +246,9 @@
                             {{-- Assignee Avatars --}}
                             <div class="w-[90px] shrink-0 flex items-center -space-x-1.5 overflow-hidden">
                                 @foreach($rt->assignees->take(3) as $assignee)
-                                    <img src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=40" 
-                                         class="w-5 h-5 rounded-full ring-2 ring-white shrink-0" 
-                                         title="{{ $assignee->first_name }} {{ $assignee->last_name }}" 
-                                         alt="">
+                                    <div title="{{ $assignee->first_name }} {{ $assignee->last_name }}">
+                                        <x-avatar :user="$assignee" size="w-5 h-5 ring-2 ring-white" textSize="text-[8px]" />
+                                    </div>
                                 @endforeach
                                 @if($rt->assignees->count() > 3)
                                     <span class="w-5 h-5 rounded-full ring-2 ring-white bg-slate-100 text-slate-500 font-extrabold text-[8px] flex items-center justify-center shrink-0">
@@ -368,7 +396,7 @@
                     <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between">
                         <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Creator</span>
                         <div class="flex items-center gap-1.5">
-                            <img src="https://ui-avatars.com/api/?name={{ urlencode($project->creator ? $project->creator->first_name.'+'.$project->creator->last_name : 'Unknown') }}&background=e0e7ff&color=4f46e5&size=40" class="w-5 h-5 rounded-full shrink-0" alt="">
+                            <x-avatar :user="$project->creator" size="w-5 h-5" textSize="text-[8px]" />
                             <span class="text-slate-700">{{ $project->creator ? $project->creator->first_name . ' ' . $project->creator->last_name : 'Unknown' }}</span>
                         </div>
                     </div>
@@ -393,6 +421,30 @@
                     @endif
                 </div>
             </div>
+
+            {{-- Collaborators Container --}}
+            @if($collaborators->count())
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                <h3 class="font-extrabold text-sm text-slate-700 flex items-center gap-2 mb-4">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100/50">
+                        <i class='bx bx-group text-sm'></i>
+                    </div>
+                    Collaborators
+                </h3>
+                
+                <div class="space-y-3">
+                    @foreach($collaborators as $collab)
+                    <div class="flex items-center gap-2.5">
+                        <x-avatar :user="$collab" size="w-8 h-8" textSize="text-[10px]" />
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-800 truncate">{{ $collab->first_name }} {{ $collab->last_name }}</div>
+                            <div class="text-[10px] text-slate-400 font-medium truncate">{{ $collab->email }}</div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
         </div>
     </div>
 </div>
@@ -431,7 +483,7 @@
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2">Current Creator</label>
                     <div class="flex items-center gap-2 px-4 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                        <img src="https://ui-avatars.com/api/?name={{ urlencode(($project->creator?->first_name ?? 'U') . '+' . ($project->creator?->last_name ?? '')) }}&background=e0e7ff&color=4f46e5&size=56" class="w-7 h-7 rounded-full" alt="">
+                        <x-avatar :user="$project->creator" size="w-7 h-7" textSize="text-[10px]" />
                         <span class="text-sm font-bold text-slate-800">{{ $project->creator?->first_name }} {{ $project->creator?->last_name }}</span>
                     </div>
                 </div>
@@ -509,7 +561,7 @@
             <!-- Content Area -->
             <div class="p-6 bg-slate-900/5 flex justify-center items-center min-h-[300px] max-h-[70vh] overflow-auto">
                 <template x-if="previewIsImage">
-                    <img :src="previewUrl" class="max-h-[60vh] max-w-full object-contain rounded-lg shadow-md" alt="Preview Image">
+                    <img :src="previewUrl" class="max-h-[60vh] max-w-full object-contain rounded-2xl border-4 border-white shadow-lg" alt="Preview Image">
                 </template>
                 <template x-if="!previewIsImage">
                     <iframe :src="previewUrl" class="w-full h-[60vh] border-0 rounded-lg shadow-inner bg-white" title="Preview Frame"></iframe>
@@ -518,5 +570,325 @@
         </div>
     </div>
 </div>
+
+<script>
+    function projectThumbnailUpload() {
+        return {
+            showModal: false,
+            cropper: null,
+            isUploading: false,
+            uploadStatus: '',
+            uploadError: '',
+
+            fileSelected(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                if (file.size > 10 * 1024 * 1024) {
+                    this.uploadError = 'File size exceeds 10MB limit.';
+                    event.target.value = '';
+                    return;
+                }
+
+                this.uploadError = '';
+                this.showModal = true;
+                this.uploadStatus = 'Adjust project thumbnail';
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = this.$refs.cropperImage;
+                    img.src = e.target.result;
+                    img.classList.remove('hidden');
+
+                    if (this.cropper) {
+                        this.cropper.destroy();
+                    }
+
+                    setTimeout(() => {
+                        this.cropper = new Cropper(img, {
+                            aspectRatio: 1,
+                            viewMode: 1,
+                            dragMode: 'move',
+                            autoCropArea: 1,
+                            restore: false,
+                            guides: false,
+                            center: false,
+                            highlight: false,
+                            cropBoxMovable: true,
+                            cropBoxResizable: true,
+                            toggleDragModeOnDblclick: false,
+                        });
+                    }, 150);
+                };
+                reader.readAsDataURL(file);
+            },
+
+            closeModal() {
+                if (this.isUploading) return;
+                this.showModal = false;
+                if (this.cropper) {
+                    this.cropper.destroy();
+                    this.cropper = null;
+                }
+                const input = this.$refs.thumbnailInput;
+                if (input) input.value = '';
+            },
+
+            cropAndUpload() {
+                if (!this.cropper) return;
+                
+                this.isUploading = true;
+                this.uploadStatus = 'Processing image...';
+
+                this.cropper.getCroppedCanvas({
+                    maxWidth: 400,
+                    maxHeight: 400,
+                    fillColor: '#fff',
+                    imageSmoothingEnabled: true,
+                    imageSmoothingQuality: 'high',
+                }).toBlob((blob) => {
+                    if (!blob) {
+                        this.uploadError = 'Could not crop image.';
+                        this.isUploading = false;
+                        return;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('thumbnail', blob, 'thumbnail.jpg');
+                    formData.append('_token', '{{ csrf_token() }}');
+
+                    this.uploadStatus = 'Uploading...';
+
+                    fetch('{{ route("projects.thumbnail.upload", $project) }}', {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        this.isUploading = false;
+                        if (data.success) {
+                            const img = document.getElementById('projectThumbnailImg');
+                            const placeholder = document.getElementById('projectThumbnailPlaceholder');
+                            
+                            if (placeholder) {
+                                const newImg = document.createElement('img');
+                                newImg.id = 'projectThumbnailImg';
+                                newImg.src = data.url;
+                                newImg.className = 'w-full h-full object-cover rounded-2xl shadow-md border-4 border-white/20';
+                                placeholder.parentNode.replaceChild(newImg, placeholder);
+                            } else if (img) {
+                                img.src = data.url;
+                            }
+                            
+                            this.closeModal();
+                            window.dispatchEvent(new CustomEvent('notify', {
+                                detail: { message: 'Thumbnail successfully updated!', type: 'success' }
+                            }));
+                        } else {
+                            this.uploadError = data.message || 'Upload failed';
+                        }
+                    })
+                    .catch(err => {
+                        this.isUploading = false;
+                        this.uploadError = 'An error occurred during upload.';
+                    });
+                }, 'image/jpeg', 0.9);
+            }
+        }
+    }
+</script>
+@if($isCreator || $isOwner)
+<div x-data="{
+    open: false,
+    projectId: null,
+    projectName: '',
+    actionUrl: '',
+    cropper: null,
+    isUploading: false,
+    
+    initModal(id, name, action) {
+        this.projectId = id;
+        this.projectName = name;
+        this.actionUrl = action;
+        
+        // Open file input immediately
+        this.$refs.logoInput.click();
+    },
+    
+    fileSelected(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+            window.dispatchEvent(new CustomEvent('notify', {
+                detail: { message: 'Please select a valid image file (JPEG, PNG, WEBP, GIF).', type: 'error' }
+            }));
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            window.dispatchEvent(new CustomEvent('notify', {
+                detail: { message: 'Image size must be less than 10MB.', type: 'error' }
+            }));
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = this.$refs.cropperImage;
+            img.src = e.target.result;
+            img.classList.remove('hidden');
+
+            if (this.cropper) {
+                this.cropper.destroy();
+            }
+
+            this.open = true;
+
+            setTimeout(() => {
+                this.cropper = new Cropper(img, {
+                    aspectRatio: 1, // Logo should be square
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 1,
+                    restore: false,
+                    guides: true,
+                    center: true,
+                    highlight: false,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true,
+                    toggleDragModeOnDblclick: false,
+                });
+            }, 100);
+        };
+        reader.readAsDataURL(file);
+        
+        // Reset input
+        event.target.value = '';
+    },
+
+    closeModal() {
+        this.open = false;
+        if (this.cropper) {
+            this.cropper.destroy();
+            this.cropper = null;
+        }
+        this.$refs.cropperImage.src = '';
+        this.$refs.cropperImage.classList.add('hidden');
+    },
+
+    uploadCroppedImage() {
+        if (!this.cropper) return;
+        
+        this.isUploading = true;
+
+        this.cropper.getCroppedCanvas({
+            width: 512,
+            height: 512,
+            fillColor: '#fff',
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+        }).toBlob((blob) => {
+            if (!blob) {
+                window.dispatchEvent(new CustomEvent('notify', {
+                    detail: { message: 'Could not crop image.', type: 'error' }
+                }));
+                this.isUploading = false;
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('_token', '{{ csrf_token() }}');
+            formData.append('thumbnail', blob, 'thumbnail.jpg');
+
+            fetch(this.actionUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                this.isUploading = false;
+                if (data.success) {
+                    this.closeModal();
+                    
+                    window.dispatchEvent(new CustomEvent('project-thumbnail-updated-' + this.projectId, { detail: { url: data.url } }));
+                    
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { message: 'Project profile successfully updated!', type: 'success' }
+                    }));
+                } else {
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { message: data.message || 'Failed to upload profile.', type: 'error' }
+                    }));
+                }
+            })
+            .catch(error => {
+                this.isUploading = false;
+                window.dispatchEvent(new CustomEvent('notify', {
+                    detail: { message: 'An error occurred during upload.', type: 'error' }
+                }));
+            });
+        }, 'image/jpeg', 0.9);
+    }
+}">
+    <input type="file" id="projectLogoInput" x-ref="logoInput" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" @change="fileSelected">
+    
+    <!-- Upload Project Logo Modal -->
+    <div x-show="open"
+         @open-project-logo-modal.window="initModal($event.detail.id, $event.detail.name, $event.detail.action)"
+         @keydown.escape.window="closeModal()"
+         class="relative z-[200]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+        
+        <div x-show="open" x-cloak
+             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                <div x-show="open" x-cloak @click.away="closeModal()"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg flex flex-col">
+                    
+                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                        <h3 class="font-extrabold text-lg text-slate-800" id="modal-title" x-text="'Update ' + projectName + ' Profile'"></h3>
+                        <button type="button" @click="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                            <i class='bx bx-x text-2xl'></i>
+                        </button>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="w-full max-h-[60vh] bg-slate-100 flex items-center justify-center rounded-xl overflow-hidden relative">
+                            <img x-ref="cropperImage" src="" class="max-w-full hidden" alt="Picture to crop">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 px-6 py-4 flex justify-between items-center border-t border-slate-100">
+                        <button type="button" @click="$refs.logoInput.click()" class="text-indigo-600 hover:text-indigo-700 font-bold text-sm flex items-center gap-1">
+                            <i class='bx bx-image-add'></i> Choose Different Image
+                        </button>
+                        <div class="flex items-center gap-3">
+                            <button type="button" @click="closeModal()"
+                                class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors">Cancel</button>
+                            <button type="button" @click="uploadCroppedImage()"
+                                :disabled="isUploading"
+                                class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors flex items-center gap-2">
+                                <i class='bx bx-check'></i> <span x-text="isUploading ? 'Saving...' : 'Save Profile'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 
 @endsection

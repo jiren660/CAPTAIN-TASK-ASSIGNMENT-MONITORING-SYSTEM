@@ -11,6 +11,10 @@
     $transferUrl = $role === 'owner' ? route('workspace.members.transferSpace', [$workspace, '__USER__']) : '';
 @endphp
 
+<!-- Cropper.js -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
 <style>
     .org-node {
         transition: all 0.2s ease;
@@ -97,10 +101,23 @@
 
     {{-- ── Level 1: Workspace / Owner node ────────────────────────────────── --}}
     <div class="flex flex-col items-center">
-        <div class="bg-gradient-to-br from-indigo-600 to-purple-700 text-white rounded-2xl shadow-xl px-6 py-4 w-72 flex items-center gap-4 org-node border border-indigo-500/30">
-            <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl font-black shrink-0">
-                <i class='bx bx-buildings'></i>
+        <div class="bg-gradient-to-br from-indigo-600 to-purple-700 text-white rounded-2xl shadow-xl px-6 py-4 w-max min-w-[18rem] max-w-[95vw] flex items-center gap-4 org-node border border-indigo-500/30">
+            <div x-data="{ logoUrl: '{{ $workspace->logo ? Storage::url($workspace->logo) : '' }}' }" @workspace-logo-updated.window="logoUrl = $event.detail.url" class="relative group w-12 h-12 shrink-0 {{ $role === 'owner' ? 'cursor-pointer' : '' }}" @click="{{ $role === 'owner' ? 'document.getElementById(\'workspaceLogoInput\').click()' : '' }}">
+                <template x-if="logoUrl">
+                    <img id="workspaceLogoImg" :src="logoUrl" alt="Workspace Logo" class="w-full h-full rounded-full object-cover border-2 border-white/20 shadow-inner">
+                </template>
+                <template x-if="!logoUrl">
+                    <div id="workspaceLogoPlaceholder" class="w-full h-full rounded-full bg-white/20 flex items-center justify-center text-2xl font-black">
+                        <i class='bx bx-buildings'></i>
+                    </div>
+                </template>
+                @if($role === 'owner')
+                    <div class="absolute inset-0 bg-slate-900/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm shadow-inner">
+                        <i class='bx bx-camera text-xl text-white'></i>
+                    </div>
+                @endif
             </div>
+
             <div class="min-w-0">
                 <div class="text-[10px] font-black uppercase tracking-widest text-indigo-200 mb-0.5">Workspace</div>
                 <div class="font-extrabold text-lg leading-tight truncate">{{ $workspace->name }}</div>
@@ -146,8 +163,17 @@
                      data-drop-role="member"
                      id="space-drop-{{ $space->id }}">
                     <div class="bg-gradient-to-r from-slate-50 to-slate-100 px-4 py-3 border-b border-slate-200 flex items-center rounded-t-2xl gap-3">
-                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-sm">
-                            {{ strtoupper(substr($space->name, 0, 1)) }}
+                        <div class="w-8 h-8 rounded-full border border-slate-200 shrink-0 overflow-hidden bg-indigo-100 flex items-center justify-center font-black text-sm text-indigo-700"
+                             x-data="{ logoUrl: '{{ $space->logo ? Storage::url($space->logo) : '' }}' }" 
+                             @space-logo-updated-{{ $space->id }}.window="logoUrl = $event.detail.url">
+                            
+                            <template x-if="logoUrl">
+                                <img :src="logoUrl" class="w-full h-full object-cover" alt="Space Logo">
+                            </template>
+                            
+                            <template x-if="!logoUrl">
+                                <span x-text="'{{ strtoupper(substr($space->name, 0, 1)) }}'"></span>
+                            </template>
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="font-extrabold text-sm text-slate-800 truncate">{{ $space->name }}</div>
@@ -390,6 +416,183 @@
 @include('workspace.partials.transfer-modal')
 @include('workspace.partials.transfer-select-modal')
 @include('workspace.partials.manage-modal')
+
+<!-- Upload Modal is placed completely outside the org-tree -->
+<div x-data="{
+    open: false,
+    cropper: null,
+    isUploading: false,
+    
+    fileSelected(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+            window.dispatchEvent(new CustomEvent('notify', {
+                detail: { message: 'Please select a valid image file (JPEG, PNG, WEBP, GIF).', type: 'error' }
+            }));
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            window.dispatchEvent(new CustomEvent('notify', {
+                detail: { message: 'Image size must be less than 10MB.', type: 'error' }
+            }));
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = this.$refs.cropperImage;
+            img.src = e.target.result;
+            img.classList.remove('hidden');
+
+            if (this.cropper) {
+                this.cropper.destroy();
+            }
+
+            this.open = true;
+
+            setTimeout(() => {
+                this.cropper = new Cropper(img, {
+                    aspectRatio: 1, // Logo should be square
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 1,
+                    restore: false,
+                    guides: true,
+                    center: true,
+                    highlight: false,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true,
+                    toggleDragModeOnDblclick: false,
+                });
+            }, 100);
+        };
+        reader.readAsDataURL(file);
+        
+        // Reset input
+        event.target.value = '';
+    },
+
+    closeModal() {
+        this.open = false;
+        if (this.cropper) {
+            this.cropper.destroy();
+            this.cropper = null;
+        }
+        this.$refs.cropperImage.src = '';
+        this.$refs.cropperImage.classList.add('hidden');
+    },
+
+    uploadCroppedImage() {
+        if (!this.cropper) return;
+        
+        this.isUploading = true;
+
+        this.cropper.getCroppedCanvas({
+            width: 512,
+            height: 512,
+            fillColor: '#fff',
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+        }).toBlob((blob) => {
+            if (!blob) {
+                window.dispatchEvent(new CustomEvent('notify', {
+                    detail: { message: 'Could not crop image.', type: 'error' }
+                }));
+                this.isUploading = false;
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('_token', '{{ csrf_token() }}');
+            formData.append('logo', blob, 'logo.jpg');
+
+            fetch('{{ route("workspace.logo.upload", $workspace) }}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                this.isUploading = false;
+                if (data.success) {
+                    this.closeModal();
+                    
+                    window.dispatchEvent(new CustomEvent('workspace-logo-updated', { detail: { url: data.url } }));
+                    
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { message: 'Workspace profile successfully updated!', type: 'success' }
+                    }));
+                } else {
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { message: data.message || 'Failed to upload profile.', type: 'error' }
+                    }));
+                }
+            })
+            .catch(error => {
+                this.isUploading = false;
+                window.dispatchEvent(new CustomEvent('notify', {
+                    detail: { message: 'An error occurred during upload.', type: 'error' }
+                }));
+            });
+        }, 'image/jpeg', 0.9);
+    }
+}">
+    <input type="file" id="workspaceLogoInput" x-ref="logoInput" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" @change="fileSelected">
+    
+    <!-- Upload Workspace Logo Modal -->
+    <div x-show="open"
+         @keydown.escape.window="closeModal()"
+         class="relative z-[200]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+        
+        <div x-show="open" x-cloak
+             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                <div x-show="open" x-cloak @click.away="closeModal()"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg flex flex-col">
+                    
+                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                        <h3 class="font-extrabold text-lg text-slate-800" id="modal-title">Update Workspace Profile</h3>
+                        <button type="button" @click="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                            <i class='bx bx-x text-2xl'></i>
+                        </button>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="w-full max-h-[60vh] bg-slate-100 flex items-center justify-center rounded-xl overflow-hidden relative">
+                            <img x-ref="cropperImage" src="" class="max-w-full hidden" alt="Picture to crop">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 px-6 py-4 flex justify-between items-center border-t border-slate-100">
+                        <button type="button" @click="$refs.logoInput.click()" class="text-indigo-600 hover:text-indigo-700 font-bold text-sm flex items-center gap-1">
+                            <i class='bx bx-image-add'></i> Choose Different Image
+                        </button>
+                        <div class="flex items-center gap-3">
+                            <button type="button" @click="closeModal()"
+                                class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors">Cancel</button>
+                            <button type="button" @click="uploadCroppedImage()"
+                                :disabled="isUploading"
+                                class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors flex items-center gap-2">
+                                <i class='bx bx-check'></i> <span x-text="isUploading ? 'Saving...' : 'Save Profile'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 @endif
 
 @endsection

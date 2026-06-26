@@ -172,6 +172,28 @@ class WorkspaceMemberController extends Controller
         return response()->json(['success' => true]);
     }
 
+    public function uploadLogo(Request $request, Workspace $workspace)
+    {
+        $this->authorizeOwner($workspace);
+
+        $request->validate([
+            'logo' => 'required|image|max:10240', // 10MB max
+        ]);
+
+        if ($workspace->logo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($workspace->logo);
+        }
+
+        $path = $request->file('logo')->store('workspaces/logos', 'public');
+        $workspace->update(['logo' => $path]);
+
+        return response()->json([
+            'success' => true,
+            'url'     => \Illuminate\Support\Facades\Storage::url($path),
+            'message' => 'Workspace profile picture updated successfully!'
+        ]);
+    }
+
     private function authorizeOwner(Workspace $workspace): void
     {
         $role = $workspace->getUserRole(auth()->user());

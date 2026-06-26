@@ -13,7 +13,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasHashid;
 
     protected $fillable = [
-        'first_name', 'last_name', 'email', 'password',
+        'first_name', 'last_name', 'email', 'profile_picture', 'password',
         'status', 'verification_token', 'email_verified_at', 'is_system_admin',
     ];
 

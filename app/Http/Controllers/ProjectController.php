@@ -148,6 +148,11 @@ class ProjectController extends Controller
             return $task->comments->filter(fn($c) => $c->is_pinned && $c->attachment_path);
         })->values();
 
+        // Gather unique collaborators (assignees) from all tasks in this project
+        $collaborators = $project->tasks->flatMap(function ($task) {
+            return $task->assignees;
+        })->unique('id')->values();
+
         $isCreator = $project->created_by === $user->id;
 
         // Workspace members for ownership transfer (only owners can do this)
@@ -157,7 +162,8 @@ class ProjectController extends Controller
 
         return view('projects.show', compact(
             'project', 'progressPercentage', 'totalTasks', 'completedTasks',
-            'pinnedAttachments', 'isOwner', 'isCreator', 'userRole', 'workspaceMembers'
+            'pinnedAttachments', 'isOwner', 'isCreator', 'userRole', 'workspaceMembers',
+            'collaborators'
         ));
     }
 
@@ -188,6 +194,36 @@ class ProjectController extends Controller
         ]);
 
         return redirect()->route('projects.show', $project)->with('success', 'Project updated successfully!');
+    }
+
+    public function uploadThumbnail(Request $request, Project $project)
+    {
+        $workspace = $this->getActiveWorkspace();
+        $user      = Auth::user();
+        $userRole  = $workspace->getUserRole($user);
+        $isOwner   = $userRole === 'owner';
+
+        // Only owner or project creator can update thumbnail
+        if (!$isOwner && $project->created_by !== $user->id) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $request->validate([
+            'thumbnail' => 'required|image|max:10240', // 10MB max
+        ]);
+
+        if ($project->thumbnail) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($project->thumbnail);
+        }
+
+        $path = $request->file('thumbnail')->store('projects/thumbnails', 'public');
+        $project->update(['thumbnail' => $path]);
+
+        return response()->json([
+            'success' => true,
+            'url'     => \Illuminate\Support\Facades\Storage::url($path),
+            'message' => 'Thumbnail updated successfully!'
+        ]);
     }
 
     public function destroy(Project $project)

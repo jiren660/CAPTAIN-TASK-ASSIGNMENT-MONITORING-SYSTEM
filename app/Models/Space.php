@@ -11,7 +11,7 @@ class Space extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['workspace_id', 'name', 'description', 'created_by'];
+    protected $fillable = ['workspace_id', 'name', 'description', 'created_by', 'logo'];
 
     protected $dates = ['created_at'];
 

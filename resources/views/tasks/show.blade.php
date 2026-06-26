@@ -465,8 +465,7 @@
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-6">
                     @forelse($task->comments->whereNull('parent_id')->sortByDesc('created_at') as $comment)
                         <div class="border-b border-slate-100 last:border-0 pb-6 last:pb-0 flex gap-3" x-data="{ editing: false, showReplies: false }">
-                            <img src="https://ui-avatars.com/api/?name={{ urlencode($comment->user->first_name.'+'.$comment->user->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
-                                 class="w-8 h-8 rounded-full shrink-0" alt="">
+                            <x-avatar :user="$comment->user" size="w-8 h-8" textSize="text-[10px]" />
                             <div class="flex-1 flex flex-col gap-1 min-w-0">
                                 
                                 <div x-show="!editing">
@@ -637,8 +636,7 @@
                                     {{-- Replies Stream --}}
                                     @foreach($comment->replies as $reply)
                                         <div class="flex gap-2.5" x-data="{ replyEditing: false }">
-                                            <img src="https://ui-avatars.com/api/?name={{ urlencode($reply->user->first_name.'+'.$reply->user->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
-                                                 class="w-7 h-7 rounded-full shrink-0" alt="">
+                                            <x-avatar :user="$reply->user" size="w-7 h-7" textSize="text-[9px]" />
                                             <div class="flex-1 flex flex-col gap-0.5 min-w-0">
                                                 
                                                 <div x-show="!replyEditing">
@@ -772,8 +770,7 @@
                                     {{-- Reply Box --}}
                                     @if($canInteract)
                                     <div class="flex gap-2.5 pt-2" x-data="{ replyContent: '', replyFileSelected: '' }">
-                                        <img src="https://ui-avatars.com/api/?name={{ urlencode(auth()->user()->first_name.'+'.auth()->user()->last_name) }}&background=e0e7ff&color=4f46e5&size=56"
-                                             class="w-7 h-7 rounded-full shrink-0" alt="">
+                                        <x-avatar :user="auth()->user()" size="w-7 h-7" textSize="text-[9px]" />
                                         <form method="POST" action="{{ route('tasks.comments.store', $task) }}" enctype="multipart/form-data" class="flex-1 space-y-1.5"
                                               @submit.prevent="
                                                   const text = $el.querySelector('textarea[name=content]').value.trim();
@@ -838,7 +835,7 @@
                         <dt class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Creator</dt>
                         <dd class="text-sm font-bold text-slate-700 mt-1 flex items-center gap-2">
                             @if($task->creator)
-                                <img src="https://ui-avatars.com/api/?name={{ urlencode($task->creator->first_name.'+'.$task->creator->last_name) }}&background=e0e7ff&color=4f46e5&size=56" class="w-5 h-5 rounded-full" alt="">
+                                <x-avatar :user="$task->creator" size="w-5 h-5" textSize="text-[8px]" />
                                 {{ $task->creator->first_name }} {{ $task->creator->last_name }}
                             @else —
                             @endif
@@ -884,7 +881,7 @@
 
                 @forelse($task->assignees as $assignee)
                 <div class="flex items-center gap-2.5 mb-2.5 last:mb-0">
-                    <img src="https://ui-avatars.com/api/?name={{ urlencode($assignee->first_name.'+'.$assignee->last_name) }}&background=e0e7ff&color=4f46e5&size=56" class="w-8 h-8 rounded-full" alt="">
+                    <x-avatar :user="$assignee" size="w-8 h-8" textSize="text-[10px]" />
                     <div>
                         <div class="text-sm font-bold text-slate-800">{{ $assignee->first_name }} {{ $assignee->last_name }}</div>
                         <div class="text-xs text-slate-400 font-medium">{{ $assignee->email }}</div>
@@ -953,8 +950,7 @@
                                                        :value="member.id"
                                                        :checked="window._currentAssigneeIds.includes(member.id)"
                                                        class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                                <img :src="'https://ui-avatars.com/api/?name=' + encodeURIComponent(member.first_name + '+' + member.last_name) + '&background=e0e7ff&color=4f46e5&size=56'"
-                                                     class="w-8 h-8 rounded-full shrink-0" alt="">
+                                                <div x-html="member.avatar_html"></div>
                                                 <div class="min-w-0">
                                                     <div class="text-sm font-bold text-slate-800 group-hover:text-indigo-700 transition-colors truncate" x-text="member.first_name + ' ' + member.last_name"></div>
                                                     <div class="text-xs text-slate-400 font-medium truncate" x-text="member.email"></div>
@@ -982,6 +978,8 @@
                     </div>
                 </template>
             </div>
+
+
 
             {{-- Tags --}}
             @if($task->tags->count())
@@ -1115,6 +1113,92 @@
                         @endif
                     </div>
                 </div>
+            </div>
+
+            {{-- Task Log --}}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5" x-data="{ logModalOpen: false }">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                            <i class='bx bx-history text-sm'></i>
+                        </div>
+                        <h3 class="font-extrabold text-sm text-slate-700">Task Log</h3>
+                    </div>
+                    <button type="button" @click="logModalOpen = true"
+                            class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors">
+                        View Logs
+                    </button>
+                </div>
+
+                {{-- Task Log Modal --}}
+                <template x-teleport="body">
+                    <div x-show="logModalOpen"
+                         class="relative z-[150]"
+                         role="dialog" aria-modal="true"
+                         @keydown.escape.window="logModalOpen = false"
+                         x-cloak>
+                        {{-- Backdrop --}}
+                        <div x-show="logModalOpen"
+                             x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                             x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                             class="fixed inset-0 bg-slate-900/50"></div>
+
+                        {{-- Panel --}}
+                        <div class="fixed inset-0 z-[150] flex items-center justify-center p-4">
+                            <div x-show="logModalOpen"
+                                 @click.away="logModalOpen = false"
+                                 x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95 translate-y-2" x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                 x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100 translate-y-0" x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                                 class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 flex flex-col max-h-[80vh]">
+                                
+                                {{-- Header --}}
+                                <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/60 shrink-0">
+                                    <h3 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+                                        <i class='bx bx-history text-lg'></i> Task Logs
+                                    </h3>
+                                    <button type="button" @click="logModalOpen = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                                        <i class='bx bx-x text-2xl'></i>
+                                    </button>
+                                </div>
+
+                                {{-- Log list --}}
+                                <div class="overflow-y-auto divide-y divide-slate-50 px-5 py-2">
+                                    @forelse($task->logs as $log)
+                                        <div class="py-4 flex gap-4">
+                                            <div class="flex-shrink-0 mt-0.5">
+                                                @if($log->user)
+                                                    <x-avatar :user="$log->user" size="w-8 h-8" textSize="text-[10px]" />
+                                                @else
+                                                    <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+                                                        <i class='bx bx-bot'></i>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-sm">
+                                                    <span class="font-bold text-slate-800">{{ $log->user ? $log->user->first_name . ' ' . $log->user->last_name : 'System' }}</span>
+                                                    <span class="text-slate-600 ml-1">{{ $log->description }}</span>
+                                                </div>
+                                                <div class="text-xs text-slate-400 font-medium mt-1 flex items-center gap-1">
+                                                    <i class='bx bx-time'></i> {{ $log->created_at->format('M d, Y \a\t h:i A') }}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <div class="py-8 text-center text-sm text-slate-400 font-medium">
+                                            <i class='bx bx-history text-3xl block mb-2 text-slate-300'></i>
+                                            No logs recorded yet.
+                                        </div>
+                                    @endforelse
+                                </div>
+                                <div class="px-5 py-4 border-t border-slate-100 bg-slate-50/60 flex justify-end shrink-0">
+                                    <button type="button" @click="logModalOpen = false"
+                                            class="px-4 py-2 rounded-xl font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors text-sm">Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
             </div>
         </div>
 
@@ -1289,7 +1373,8 @@
         'id' => $m->id, 
         'first_name' => $m->first_name, 
         'last_name' => $m->last_name, 
-        'email' => $m->email
+        'email' => $m->email,
+        'avatar_html' => view('components.avatar', ['user' => $m, 'size' => 'w-8 h-8', 'textSize' => 'text-[10px]'])->render()
     ]);
 @endphp
 <script>

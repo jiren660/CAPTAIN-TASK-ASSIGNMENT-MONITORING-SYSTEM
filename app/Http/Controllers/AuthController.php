@@ -30,6 +30,7 @@ class AuthController extends Controller
             }
 
             $request->session()->regenerate();
+            $request->session()->put('just_logged_in', true);
             
             if (Auth::user()->is_system_admin) {
                 return redirect()->route('admin.dashboard');

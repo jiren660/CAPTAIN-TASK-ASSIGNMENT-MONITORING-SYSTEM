@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\Space;
 use App\Models\Task;
+use App\Models\TaskLog;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
@@ -204,7 +205,10 @@ class TaskController extends Controller
             'project.space', 'creator', 'assignees',
             'subtasks.assignees',
             'comments.user', 'comments.replies.user',
-            'tags'
+            'tags',
+            'logs' => function ($query) {
+                $query->with('user')->orderBy('created_at', 'desc');
+            }
         ]);
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
@@ -336,7 +340,18 @@ class TaskController extends Controller
 
         $validated = $request->validate($rules);
 
+        $oldStatus = $task->status;
         $task->update($validated);
+        
+        if (isset($validated['status']) && $oldStatus !== $validated['status']) {
+            TaskLog::create([
+                'task_id' => $task->id,
+                'user_id' => Auth::id(),
+                'action' => 'Status Changed',
+                'description' => 'Changed status from ' . $oldStatus . ' to ' . $validated['status'],
+            ]);
+        }
+
         $task->assignees()->sync($validated['assignees'] ?? []);
 
         return redirect()->route('tasks.show', $task)
@@ -349,7 +364,20 @@ class TaskController extends Controller
     public function updateStatus(Request $request, Task $task)
     {
         $request->validate(['status' => 'required|in:To Do,In Progress,In Review,Blocked,Done']);
-        $task->update(['status' => $request->status]);
+        
+        $oldStatus = $task->status;
+        $newStatus = $request->status;
+
+        $task->update(['status' => $newStatus]);
+
+        if ($oldStatus !== $newStatus) {
+            TaskLog::create([
+                'task_id' => $task->id,
+                'user_id' => Auth::id(),
+                'action' => 'Status Changed',
+                'description' => 'Changed status from ' . $oldStatus . ' to ' . $newStatus,
+            ]);
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'status' => $task->status]);
@@ -378,7 +406,17 @@ class TaskController extends Controller
             $request->validate(['value' => 'nullable|date']);
         }
 
+        $oldValue = $task->$field;
         $task->update([$field => $value]);
+
+        if ($field === 'status' && $oldValue !== $value) {
+            TaskLog::create([
+                'task_id' => $task->id,
+                'user_id' => Auth::id(),
+                'action' => 'Status Changed',
+                'description' => 'Changed status from ' . $oldValue . ' to ' . $value,
+            ]);
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -483,7 +521,18 @@ class TaskController extends Controller
      */
     public function togglePinComment(\App\Models\TaskComment $comment)
     {
-        $comment->update(['is_pinned' => !$comment->is_pinned]);
+        $newPinnedStatus = !$comment->is_pinned;
+        $comment->update(['is_pinned' => $newPinnedStatus]);
+
+        if ($comment->attachment_name) {
+            TaskLog::create([
+                'task_id' => $comment->task_id,
+                'user_id' => Auth::id(),
+                'action' => $newPinnedStatus ? 'File Pinned' : 'File Unpinned',
+                'description' => ($newPinnedStatus ? 'Pinned' : 'Unpinned') . ' file: ' . $comment->attachment_name,
+            ]);
+        }
+
         return back()->with('success', $comment->is_pinned ? 'File pinned.' : 'File unpinned.');
     }
 
