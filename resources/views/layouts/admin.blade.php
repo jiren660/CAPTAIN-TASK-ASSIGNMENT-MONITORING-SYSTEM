@@ -92,17 +92,10 @@
                 });
             };
 
-            document.body.addEventListener('click', async (e) => {
-                const link = e.target.closest('[data-nav-link]');
-                if (!link) return;
-                
-                const url = link.getAttribute('href');
+            window.pjaxNavigate = async (url) => {
                 if (!url || url === '#' || url.startsWith('javascript:')) return;
                 
-                e.preventDefault();
-                
                 updateSidebarActiveState(url);
-                
                 pjaxContainer.classList.add('page-fade-out');
                 
                 try {
@@ -129,6 +122,15 @@
                 } catch (err) {
                     window.location.href = url;
                 }
+            };
+
+            document.body.addEventListener('click', (e) => {
+                const link = e.target.closest('[data-nav-link]');
+                if (!link) return;
+                
+                const url = link.getAttribute('href');
+                e.preventDefault();
+                window.pjaxNavigate(url);
             });
 
             window.addEventListener('popstate', () => {
@@ -136,5 +138,6 @@
             });
         });
     </script>
+    @stack('scripts')
 </body>
 </html>

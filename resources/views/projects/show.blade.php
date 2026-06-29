@@ -39,7 +39,7 @@
                     </template>
 
                     @if($isCreator || $isOwner)
-                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer backdrop-blur-sm"
+                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer backdrop-blur-sm rounded-full"
                          @click="$dispatch('open-project-logo-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', action: '{{ route('projects.thumbnail.upload', $project) }}' })" title="Upload Thumbnail">
                         <i class='bx bx-camera text-white text-2xl'></i>
                     </div>

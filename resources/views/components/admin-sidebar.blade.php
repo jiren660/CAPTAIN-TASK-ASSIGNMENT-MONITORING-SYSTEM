@@ -31,8 +31,8 @@
                     Workspaces
                 </a>
 
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-user-circle text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
+                <a href="{{ route('admin.users.index') }}" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl {{ request()->routeIs('admin.users.*') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                    <i class='bx bx-user-circle text-xl mr-3 {{ request()->routeIs('admin.users.*') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-500' }}'></i>
                     Users
                 </a>
 

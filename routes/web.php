@@ -113,8 +113,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/workspaces', [\App\Http\Controllers\Admin\WorkspaceController::class, 'store'])
          ->name('workspaces.store');
 
-    Route::get('/users/search', [\App\Http\Controllers\Admin\UserController::class, 'search'])
-         ->name('users.search');
+    Route::get('/users',                   [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('users.index');
+    Route::post('/users',                  [\App\Http\Controllers\Admin\UserController::class, 'store'])->name('users.store');
+    Route::patch('/users/{user}',          [\App\Http\Controllers\Admin\UserController::class, 'update'])->name('users.update');
+    Route::patch('/users/{user}/status',   [\App\Http\Controllers\Admin\UserController::class, 'updateStatus'])->name('users.status');
+    Route::delete('/users/{user}',         [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
+    Route::get('/users/search',            [\App\Http\Controllers\Admin\UserController::class, 'search'])->name('users.search');
 
     Route::get('/tasks', [\App\Http\Controllers\Admin\TaskOverviewController::class, 'index'])
          ->name('tasks.index');
