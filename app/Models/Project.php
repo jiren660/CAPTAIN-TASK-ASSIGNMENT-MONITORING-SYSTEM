@@ -9,9 +9,10 @@ class Project extends Model
 {
     use HasHashid;
 
-    protected $fillable = ['workspace_id', 'space_id', 'name', 'description', 'status', 'created_by', 'approval_status', 'due_date', 'thumbnail'];
+    protected $fillable = ['workspace_id', 'space_id', 'name', 'description', 'is_public', 'status', 'created_by', 'approval_status', 'rejection_reason', 'due_date', 'thumbnail'];
 
     protected $casts = [
+        'is_public'  => 'boolean',
         'due_date'   => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

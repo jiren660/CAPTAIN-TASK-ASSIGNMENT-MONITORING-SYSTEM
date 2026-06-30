@@ -160,20 +160,21 @@
             {{-- Assignees --}}
             <div>
                 <label class="block text-sm font-bold text-slate-700 mb-1.5">Assignees</label>
-                @php $assignedIds = old('assignees', $task->assignees->pluck('id')->toArray()); @endphp
+                @php 
+                    $assignedIds = old('assignees', $task->assignees->pluck('id')->toArray()); 
+                    $membersData = $members->map(function ($member) use ($assignedIds) {
+                        return [
+                            'id' => $member->id,
+                            'name' => $member->first_name . ' ' . $member->last_name,
+                            'email' => $member->email,
+                            'avatar_html' => view('components.avatar', ['user' => $member, 'size' => 'w-7 h-7', 'textSize' => 'text-[10px]'])->render(),
+                            'selected' => in_array($member->id, $assignedIds)
+                        ];
+                    })->values()->toArray();
+                @endphp
                 <div x-data="{
                     search: '',
-                    members: [
-                        @foreach($members as $member)
-                        {
-                            id: {{ $member->id }},
-                            name: '{{ addslashes($member->first_name . ' ' . $member->last_name) }}',
-                            email: '{{ addslashes($member->email) }}',
-                            avatar_html: `{!! addslashes(view('components.avatar', ['user' => $member, 'size' => 'w-7 h-7', 'textSize' => 'text-[10px]'])->render()) !!}`,
-                            selected: {{ in_array($member->id, $assignedIds) ? 'true' : 'false' }}
-                         },
-                        @endforeach
-                    ],
+                    members: {{ json_encode($membersData) }},
                     get filteredMembers() {
                         if (!this.search.trim()) return this.members;
                         const q = this.search.toLowerCase();

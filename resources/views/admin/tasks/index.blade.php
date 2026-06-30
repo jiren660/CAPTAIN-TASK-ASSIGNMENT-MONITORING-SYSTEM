@@ -139,22 +139,21 @@
         </div>
 
         {{-- Filters Row --}}
-        <div class="px-6 py-3 border-b border-slate-100">
-            <form method="GET" action="{{ route('admin.tasks.index') }}" id="admin-task-filter-form">
-                <div class="flex items-center gap-2 flex-nowrap overflow-x-auto pb-1">
+        <div class="px-6 py-4 border-b border-slate-100">
+            <form method="GET" action="{{ route('admin.tasks.index') }}" id="admin-task-filter-form" class="flex flex-col lg:flex-row flex-wrap gap-3">
 
-                    {{-- Search --}}
-                    <div class="relative shrink-0 w-56">
-                        <i class='bx bx-search text-slate-400' style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:18px; line-height:1;"></i>
-                        <input id="admin-task-search" type="text" name="search" value="{{ request('search') }}"
-                               placeholder="Search tasks..."
-                               style="padding-left: 2.5rem;"
-                               class="w-full pr-3 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                    </div>
+                {{-- Search --}}
+                <div class="relative flex-1 min-w-[250px]">
+                    <i class='bx bx-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg'></i>
+                    <input id="admin-task-search" type="text" name="search" value="{{ request('search') }}"
+                           placeholder="Search tasks..."
+                           class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                </div>
 
+                <div class="flex flex-wrap gap-3">
                     {{-- Workspace --}}
                     <select name="workspace" onchange="document.getElementById('admin-task-filter-form').submit()"
-                            class="shrink-0 py-2 px-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
                         <option value="">All Workspaces</option>
                         @foreach($workspaces as $ws)
                             <option value="{{ $ws->id }}" @selected(request('workspace')==(string)$ws->id)>{{ $ws->name }}</option>
@@ -163,7 +162,7 @@
 
                     {{-- Status --}}
                     <select name="status" onchange="document.getElementById('admin-task-filter-form').submit()"
-                            class="shrink-0 py-2 px-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
                         <option value="">All Statuses</option>
                         @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
                             <option value="{{ $st }}" @selected(request('status')===$st)>{{ $st }}</option>
@@ -172,7 +171,7 @@
 
                     {{-- Priority --}}
                     <select name="priority" onchange="document.getElementById('admin-task-filter-form').submit()"
-                            class="shrink-0 py-2 px-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
                         <option value="">All Priorities</option>
                         @foreach(['low','medium','high','urgent'] as $p)
                             <option value="{{ $p }}" @selected(request('priority')===$p)>{{ ucfirst($p) }}</option>
@@ -181,7 +180,7 @@
 
                     {{-- Due Date --}}
                     <select name="due" onchange="document.getElementById('admin-task-filter-form').submit()"
-                            class="shrink-0 py-2 px-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
                         <option value="">Any Due Date</option>
                         <option value="today"   @selected(request('due')==='today')>Due Today</option>
                         <option value="week"    @selected(request('due')==='week')>Due This Week</option>
@@ -191,13 +190,13 @@
                     {{-- Clear --}}
                     @if(request()->hasAny(['search','workspace','status','priority','due']))
                     <a href="{{ route('admin.tasks.index') }}"
-                       class="shrink-0 ml-1 text-sm font-bold text-red-500 hover:text-red-700 flex items-center gap-1 transition-colors whitespace-nowrap">
-                        <i class='bx bx-x-circle'></i> Clear
+                       class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors flex items-center gap-1">
+                        <i class='bx bx-x'></i> Clear
                     </a>
                     @endif
-
-                    <button type="submit" class="hidden">Go</button>
                 </div>
+                
+                <button type="submit" class="hidden">Go</button>
             </form>
         </div>
 

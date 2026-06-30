@@ -46,7 +46,7 @@
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="h-full antialiased font-sans text-slate-900 selection:bg-indigo-500 selection:text-white flex overflow-hidden">
+<body x-data="{ sidebarOpen: false }" @close-sidebar.window="sidebarOpen = false" class="h-full antialiased font-sans text-slate-900 selection:bg-indigo-500 selection:text-white flex overflow-hidden">
     
     <!-- Sidebar -->
     @include('components.sidebar')
@@ -54,9 +54,9 @@
     <!-- Main Content Wrapper -->
     <div id="pjax-container" class="flex-1 flex flex-col min-w-0 overflow-hidden page-transition">
         <!-- Top Navbar -->
-        <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-10 shrink-0">
+        <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-40 relative shrink-0">
             <!-- Mobile Menu Button -->
-            <button class="md:hidden rounded-md text-slate-400 hover:text-slate-500 hover:bg-slate-100 focus:outline-none h-auto">
+            <button @click="sidebarOpen = true" class="md:hidden rounded-md text-slate-400 hover:text-slate-500 hover:bg-slate-100 focus:outline-none h-auto">
                 <i class='bx bx-menu text-2xl p-2'></i>
             </button>
             
@@ -65,12 +65,89 @@
                 
                 <!-- Right side -->
                 <div class="ml-auto flex items-center gap-4">
-                    <button class="rounded-full text-slate-400 hover:text-slate-500 focus:outline-none h-auto">
-                        <span class="sr-only">View notifications</span>
-                        <i class='bx bx-bell text-xl relative p-2'>
-                            <span class="absolute top-2 right-2 block h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"></span>
-                        </i>
-                    </button>
+                    <div x-data="{ open: false }" class="relative">
+                        <button @click="open = !open" @click.away="open = false" class="rounded-full text-slate-400 hover:text-slate-500 focus:outline-none h-auto transition-colors">
+                            <span class="sr-only">View notifications</span>
+                            <i class='bx bx-bell text-xl relative p-2'>
+                                @if(auth()->user()->unreadNotifications->count() > 0)
+                                <span class="absolute top-1.5 right-1.5 block h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white"></span>
+                                @endif
+                            </i>
+                        </button>
+
+                        <div x-show="open" x-cloak
+                             x-transition:enter="transition ease-out duration-200"
+                             x-transition:enter-start="transform opacity-0 scale-95"
+                             x-transition:enter-end="transform opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-75"
+                             x-transition:leave-start="transform opacity-100 scale-100"
+                             x-transition:leave-end="transform opacity-0 scale-95"
+                             class="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
+                            
+                            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                                <h3 class="font-extrabold text-lg text-slate-800 tracking-tight">Notifications</h3>
+                                @if(auth()->user()->unreadNotifications->count() > 0)
+                                    <form method="POST" action="{{ route('notifications.markAllRead') }}">
+                                        @csrf
+                                        <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">Mark all as read</button>
+                                    </form>
+                                @endif
+                            </div>
+
+                            <div class="overflow-y-auto flex-1 max-h-[60vh] divide-y divide-slate-100">
+                                @forelse(auth()->user()->notifications as $notification)
+                                    <a href="{{ route('notifications.read', $notification->id) }}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors {{ $notification->read_at ? '' : 'bg-indigo-50/30' }}">
+                                        <div class="h-12 w-12 rounded-full bg-indigo-100 shrink-0 overflow-hidden flex items-center justify-center border border-indigo-200">
+                                            @if(!empty($notification->data['creator_pic']))
+                                                <img src="{{ Storage::url($notification->data['creator_pic']) }}" class="h-full w-full object-cover">
+                                            @else
+                                                <span class="text-indigo-600 font-black text-lg">
+                                                    {{ strtoupper(substr($notification->data['creator_name'] ?? 'U', 0, 1)) }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <div class="flex-1 min-w-0 pt-0.5">
+                                            <p class="text-sm text-slate-700 leading-snug">
+                                                <span class="font-black text-slate-900">{{ $notification->data['creator_name'] ?? 'Someone' }}</span>
+                                                {{ $notification->data['message'] ?? 'sent a notification' }}
+                                                @if(!empty($notification->data['project_name']))
+                                                    <span class="font-black text-slate-900">"{{ $notification->data['project_name'] }}"</span>
+                                                @endif
+                                            </p>
+                                            @php
+                                                $msg = strtolower($notification->data['message'] ?? '');
+                                                if (str_contains($msg, 'approve')) {
+                                                    $posColor = 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]';
+                                                } elseif (str_contains($msg, 'reject')) {
+                                                    $posColor = 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.4)]';
+                                                } elseif (str_contains($msg, 'request') || str_contains($msg, 'assigned')) {
+                                                    $posColor = 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.4)]';
+                                                } else {
+                                                    $posColor = 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.4)]';
+                                                }
+                                            @endphp
+                                            <p class="text-[11px] font-bold {{ $notification->read_at ? 'text-slate-400' : 'text-indigo-600' }} mt-1 flex items-center gap-1.5">
+                                                <span class="block h-2 w-2 rounded-full {{ $posColor }}" title="Notification Type"></span>
+                                                {{ $notification->created_at->diffForHumans() }}
+                                            </p>
+                                        </div>
+                                        @if(!$notification->read_at)
+                                            <div class="shrink-0 mt-2">
+                                                <div class="h-2.5 w-2.5 rounded-full bg-indigo-600"></div>
+                                            </div>
+                                        @endif
+                                    </a>
+                                @empty
+                                    <div class="px-4 py-8 text-center flex flex-col items-center">
+                                        <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-300 mb-3 text-2xl">
+                                            <i class='bx bx-bell-off'></i>
+                                        </div>
+                                        <p class="text-sm font-bold text-slate-500">No notifications yet</p>
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Profile dropdown mockup -->
                     <div class="relative flex items-center gap-3 border-l border-slate-200 pl-4 ml-2">
@@ -164,9 +241,19 @@
     
     <!-- Profile Picture Prompt Modal -->
     @if(session()->pull('just_logged_in') && !$user->profile_picture)
-        <div x-data="{ open: true }"
+        <div x-data="{ 
+                open: localStorage.getItem('skipProfilePrompt') !== 'true',
+                dontShowAgain: false,
+                closeModal() {
+                    if (this.dontShowAgain) {
+                        localStorage.setItem('skipProfilePrompt', 'true');
+                    }
+                    this.open = false;
+                }
+             }"
+             x-show="open"
              x-cloak
-             @keydown.escape.window="open = false"
+             @keydown.escape.window="closeModal()"
              class="relative z-[100]"
              aria-labelledby="modal-title" role="dialog" aria-modal="true">
             
@@ -179,17 +266,17 @@
                  x-transition:leave-end="opacity-0"
                  class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"></div>
 
-            <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+            <div x-show="open" class="fixed inset-0 z-10 w-screen overflow-y-auto">
                 <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
                     <div x-show="open"
-                         @click.away="open = false"
+                         @click.away="closeModal()"
                          x-transition:enter="ease-out duration-300"
                          x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                          x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
                          x-transition:leave="ease-in duration-200"
                          x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                          x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                         class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                         class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm">
                         
                         <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4 text-center">
                             <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 mb-4">
@@ -200,13 +287,19 @@
                                 It seems you don't have a profile pic. Add one to be recognized!
                             </p>
                         </div>
-                        <div class="bg-slate-50 px-4 py-4 sm:flex sm:flex-row-reverse sm:px-6">
-                            <a href="{{ route('profile.edit') }}" class="inline-flex w-full justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 sm:ml-3 sm:w-auto transition-colors">
-                                OK, let's add one
-                            </a>
-                            <button type="button" @click="open = false" class="mt-3 inline-flex w-full justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">
-                                Skip for now
-                            </button>
+                        <div class="bg-slate-50 px-4 py-4 sm:px-6 flex flex-col gap-4">
+                            <div class="flex items-center justify-center sm:justify-start gap-2">
+                                <input type="checkbox" id="dontShowAgain" x-model="dontShowAgain" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer">
+                                <label for="dontShowAgain" class="text-sm font-bold text-slate-600 cursor-pointer select-none">Don't show again</label>
+                            </div>
+                            <div class="flex flex-col sm:flex-row w-full gap-3">
+                                <button type="button" @click="closeModal()" class="w-full sm:flex-1 inline-flex justify-center rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-colors">
+                                    Skip for now
+                                </button>
+                                <a href="{{ route('profile.edit') }}" class="w-full sm:flex-1 inline-flex justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors">
+                                    OK, let's add one
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -297,6 +390,9 @@
                 e.preventDefault();
                 
                 updateSidebarActiveState(url);
+                
+                // Close sidebar on mobile
+                window.dispatchEvent(new CustomEvent('close-sidebar'));
                 
                 pjaxContainer.classList.add('page-fade-out');
                 

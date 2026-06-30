@@ -11,9 +11,36 @@ use Illuminate\Support\Str;
 
 class WorkspaceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $workspaces = Workspace::with('creator')->get();
+        $query = Workspace::with('creator');
+
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('name', 'like', '%' . $request->search . '%')
+                  ->orWhere('description', 'like', '%' . $request->search . '%')
+                  ->orWhere('join_code', 'like', '%' . $request->search . '%');
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        $sort = $request->get('sort', 'created_at');
+        $dir  = $request->get('dir', 'desc');
+        $allowedSorts = ['name', 'created_at', 'type'];
+
+        if (in_array($sort, $allowedSorts)) {
+            $query->orderBy($sort, $dir === 'asc' ? 'asc' : 'desc');
+        }
+        
+        if ($sort !== 'created_at') {
+            $query->orderBy('created_at', 'desc');
+        }
+
+        $workspaces = $query->paginate(15)->withQueryString();
+
         return view('admin.workspaces.index', compact('workspaces'));
     }
 

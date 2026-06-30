@@ -23,10 +23,14 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $remember)) {
             
             if (Auth::user()->status !== 'active') {
+                $unverifiedEmail = Auth::user()->email;
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
-                return back()->withErrors(['email' => 'Please verify your email address before logging in.']);
+                return back()->with([
+                    'error' => 'Please verify your email address before logging in.',
+                    'unverified_email' => $unverifiedEmail
+                ])->onlyInput('email');
             }
 
             $request->session()->regenerate();
@@ -107,5 +111,25 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return redirect('/login');
+    }
+
+    public function resendVerification(Request $request)
+    {
+        $request->validate(['email' => 'required|email']);
+        $user = User::where('email', $request->email)->first();
+
+        if ($user && $user->status !== 'active') {
+            $token = Str::random(60);
+            $user->update(['verification_token' => $token]);
+            
+            Mail::send('emails.verify', ['token' => $token, 'user' => $user], function($message) use ($user) {
+                $message->to($user->email);
+                $message->subject('Verify your Captain account');
+            });
+            
+            return back()->with('success', 'Verification link resent to ' . $user->email);
+        }
+        
+        return back()->with('error', 'Unable to send verification link. Account may already be verified or does not exist.');
     }
 }

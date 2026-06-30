@@ -66,10 +66,10 @@
         @php
             $backUrl = url()->previous();
             if ($backUrl === url()->current() || str_contains($backUrl, route('tasks.show', $task))) {
-                $backUrl = $task->project_id ? route('projects.show', $task->project_id) : route('tasks.index');
+                $backUrl = $task->project_id ? route('projects.show', $task->project) : route('tasks.index');
             }
         @endphp
-        <a href="{{ $backUrl }}" class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
+        <a href="{{ $backUrl }}" data-nav-link class="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors">
             <i class='bx bx-arrow-back text-lg'></i> Back
         </a>
         @php
@@ -78,7 +78,7 @@
                 || ($task->project && $task->project->creator_id === auth()->id());
         @endphp
         <div x-data="{ confirmDeleteOpen: false }" class="flex items-center gap-2">
-            @if($task->status !== 'Done')
+            @if($canInteract && $task->status !== 'Done')
             <form method="POST" action="{{ route('tasks.status', $task) }}" class="inline">
                 @csrf
                 @method('PATCH')
@@ -89,7 +89,7 @@
             @endif
 
             @if($canEditOrDelete)
-            <a href="{{ route('tasks.edit', $task) }}" class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition-colors">
+            <a href="{{ route('tasks.edit', $task) }}" data-nav-link class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition-colors">
                 <i class='bx bx-edit'></i> Edit
             </a>
             
@@ -203,6 +203,7 @@
             </div>
 
             {{-- ── Quick Status Update ──────────────────────────────── --}}
+            @if($canInteract)
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                 <h3 class="font-extrabold text-sm text-slate-700 mb-3">Update Status</h3>
                 <form method="POST" action="{{ route('tasks.status', $task) }}" class="flex flex-wrap gap-2">
@@ -216,6 +217,7 @@
                     @endforeach
                 </form>
             </div>
+            @endif
 
             {{-- ── Pinned Files ──────────────────────────────────────── --}}
             @if($pinnedAttachments->count())
@@ -1185,9 +1187,9 @@
                                             </div>
                                         </div>
                                     @empty
-                                        <div class="py-8 text-center text-sm text-slate-400 font-medium">
-                                            <i class='bx bx-history text-3xl block mb-2 text-slate-300'></i>
-                                            No logs recorded yet.
+                                        <div class="py-8 flex flex-col items-center justify-center text-sm text-slate-400 font-medium">
+                                            <i class='bx bx-history text-3xl mb-2 text-slate-300'></i>
+                                            <span>No logs recorded yet.</span>
                                         </div>
                                     @endforelse
                                 </div>

@@ -27,10 +27,15 @@ class ProjectController extends Controller
         $spaces = Space::where('workspace_id', $workspace->id)
                        ->with(['projects' => function ($q) use ($isOwner, $user) {
                            if (!$isOwner) {
-                               // Non-owners see approved projects OR their own pending ones
                                $q->where(function ($sq) use ($user) {
-                                   $sq->where('approval_status', 'approved')
-                                      ->orWhere('created_by', $user->id);
+                                   $sq->where(function ($appQ) use ($user) {
+                                       $appQ->where('approval_status', 'approved')
+                                            ->where(function ($visQ) use ($user) {
+                                                $visQ->where('is_public', true)
+                                                     ->orWhere('created_by', $user->id)
+                                                     ->orWhereHas('tasks.assignees', fn($aq) => $aq->where('users.id', $user->id));
+                                            });
+                                   })->orWhere('created_by', $user->id);
                                });
                            }
                        }])
@@ -40,7 +45,11 @@ class ProjectController extends Controller
                                      ->whereNull('space_id')
                                      ->when(!$isOwner, fn($q) => $q->where(function ($sq) use ($user) {
                                          $sq->where('approval_status', 'approved')
-                                            ->orWhere('created_by', $user->id);
+                                            ->where(function($ssq) use ($user) {
+                                                $ssq->where('is_public', true)
+                                                    ->orWhere('created_by', $user->id)
+                                                    ->orWhereHas('tasks.assignees', fn($aq) => $aq->where('users.id', $user->id));
+                                            });
                                      }))
                                      ->get();
 
@@ -71,7 +80,13 @@ class ProjectController extends Controller
     public function create()
     {
         $workspace = $this->getActiveWorkspace();
-        $spaces    = Space::where('workspace_id', $workspace->id)->get();
+        $user = Auth::user();
+        
+        if ($workspace->getUserRole($user) === 'guest') {
+            return redirect()->route('projects.index')->with('error', 'Guests cannot create projects.');
+        }
+
+        $spaces = Space::where('workspace_id', $workspace->id)->get();
         return view('projects.create', compact('spaces', 'workspace'));
     }
 
@@ -80,6 +95,10 @@ class ProjectController extends Controller
         $workspace = $this->getActiveWorkspace();
         $user      = Auth::user();
         $userRole  = $workspace->getUserRole($user);
+
+        if ($userRole === 'guest') {
+            return redirect()->route('projects.index')->with('error', 'Guests cannot create projects.');
+        }
 
         if ($request->filled('due_date') && $request->filled('due_time')) {
             $request->merge([
@@ -92,20 +111,37 @@ class ProjectController extends Controller
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date'    => 'nullable|date|after_or_equal:today',
+            'thumbnail'   => 'nullable|image|max:10240',
         ]);
 
         // Space admins get pending status; owners get approved automatically
         $approvalStatus = ($userRole === 'owner') ? 'approved' : 'pending';
 
-        Project::create([
+        $thumbnailPath = null;
+        if ($request->hasFile('thumbnail')) {
+            $thumbnailPath = $request->file('thumbnail')->store('projects/thumbnails', 'public');
+        }
+
+        $request->merge(['is_public' => $request->has('is_public')]);
+
+        $project = Project::create([
             'workspace_id'    => $workspace->id,
             'space_id'        => $request->space_id ?: null,
             'name'            => $request->name,
             'description'     => $request->description,
+            'is_public'       => $request->is_public,
             'due_date'        => $request->due_date,
             'created_by'      => Auth::id(),
             'approval_status' => $approvalStatus,
+            'thumbnail'       => $thumbnailPath,
         ]);
+
+        if ($approvalStatus === 'pending') {
+            $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first();
+            if ($owner) {
+                $owner->notify(new \App\Notifications\ProjectCreatedNotification($project, $user));
+            }
+        }
 
         $message = $approvalStatus === 'pending'
             ? 'Project submitted for owner approval!'
@@ -120,10 +156,19 @@ class ProjectController extends Controller
         $user      = Auth::user();
         $userRole  = $workspace->getUserRole($user);
         $isOwner   = $userRole === 'owner';
+        $isCreator = $project->created_by === $user->id;
 
         // Block non-owners from seeing pending/rejected projects (unless they created it)
-        if (in_array($project->approval_status, ['pending', 'rejected']) && !$isOwner && $project->created_by !== $user->id) {
+        if (in_array($project->approval_status, ['pending', 'rejected']) && !$isOwner && !$isCreator) {
             abort(403, 'This project is not accessible.');
+        }
+
+        // Visibility Check for Approved Projects
+        if ($project->approval_status === 'approved' && !$isOwner && !$isCreator) {
+            $isAssignee = $project->tasks()->whereHas('assignees', fn($q) => $q->where('users.id', $user->id))->exists();
+            if (!$project->is_public && !$isAssignee) {
+                abort(403, 'You do not have permission to view this private project.');
+            }
         }
 
         $project->load(['creator', 'tasks' => function ($q) use ($isOwner, $userRole, $user) {
@@ -143,27 +188,24 @@ class ProjectController extends Controller
         $completedTasks   = $project->tasks->where('status', 'Done')->count();
         $progressPercentage = $totalTasks > 0 ? round(($completedTasks / $totalTasks) * 100) : 0;
 
-        // Gather pinned attachments from all tasks in this project
         $pinnedAttachments = $project->tasks->flatMap(function ($task) {
             return $task->comments->filter(fn($c) => $c->is_pinned && $c->attachment_path);
         })->values();
 
-        // Gather unique collaborators (assignees) from all tasks in this project
         $collaborators = $project->tasks->flatMap(function ($task) {
             return $task->assignees;
         })->unique('id')->values();
 
-        $isCreator = $project->created_by === $user->id;
-
-        // Workspace members for ownership transfer (only owners can do this)
         $workspaceMembers = $isOwner
             ? $workspace->users()->where('users.id', '!=', $project->created_by)->get()
             : collect();
 
+        $spaces = Space::where('workspace_id', $workspace->id)->get();
+
         return view('projects.show', compact(
             'project', 'progressPercentage', 'totalTasks', 'completedTasks',
             'pinnedAttachments', 'isOwner', 'isCreator', 'userRole', 'workspaceMembers',
-            'collaborators'
+            'collaborators', 'spaces'
         ));
     }
 
@@ -174,22 +216,30 @@ class ProjectController extends Controller
         $userRole  = $workspace->getUserRole($user);
         $isOwner   = $userRole === 'owner';
 
-        // Only owner or project creator can update
         if (!$isOwner && $project->created_by !== $user->id) {
             abort(403, 'Only the owner or project creator can edit this project.');
+        }
+
+        if ($request->filled('due_date') && $request->filled('due_time')) {
+            $request->merge([
+                'due_date' => $request->input('due_date') . ' ' . $request->input('due_time')
+            ]);
         }
 
         $request->validate([
             'space_id'    => 'nullable|exists:spaces,id',
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string',
-            'due_date'    => 'nullable|date|after_or_equal:today',
+            'due_date'    => 'nullable|date',
         ]);
+
+        $request->merge(['is_public' => $request->has('is_public')]);
 
         $project->update([
             'space_id'    => $request->space_id ?: null,
             'name'        => $request->name,
             'description' => $request->description,
+            'is_public'   => $request->is_public,
             'due_date'    => $request->due_date,
         ]);
 
@@ -203,13 +253,12 @@ class ProjectController extends Controller
         $userRole  = $workspace->getUserRole($user);
         $isOwner   = $userRole === 'owner';
 
-        // Only owner or project creator can update thumbnail
         if (!$isOwner && $project->created_by !== $user->id) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
         $request->validate([
-            'thumbnail' => 'required|image|max:10240', // 10MB max
+            'thumbnail' => 'required|image|max:10240', 
         ]);
 
         if ($project->thumbnail) {
@@ -254,7 +303,14 @@ class ProjectController extends Controller
             abort(403, 'Only the workspace owner can approve projects.');
         }
 
-        $project->update(['approval_status' => 'approved']);
+        $project->update([
+            'approval_status' => 'approved',
+            'rejection_reason' => null
+        ]);
+
+        if ($project->creator && $project->creator->id !== Auth::id()) {
+            $project->creator->notify(new \App\Notifications\ProjectStatusUpdatedNotification($project, Auth::user(), 'approved'));
+        }
 
         return back()->with('success', 'Project "' . $project->name . '" has been approved!');
     }
@@ -262,7 +318,7 @@ class ProjectController extends Controller
     /**
      * Reject a pending project (owner only).
      */
-    public function reject(Project $project)
+    public function reject(Request $request, Project $project)
     {
         $workspace = $this->getActiveWorkspace();
         $userRole  = $workspace->getUserRole(Auth::user());
@@ -271,9 +327,46 @@ class ProjectController extends Controller
             abort(403, 'Only the workspace owner can reject projects.');
         }
 
-        $project->update(['approval_status' => 'rejected']);
+        $request->validate([
+            'rejection_reason' => 'required|string|max:1000',
+        ]);
+
+        $project->update([
+            'approval_status' => 'rejected',
+            'rejection_reason' => $request->rejection_reason,
+        ]);
+
+        if ($project->creator && $project->creator->id !== Auth::id()) {
+            $project->creator->notify(new \App\Notifications\ProjectStatusUpdatedNotification($project, Auth::user(), 'rejected'));
+        }
 
         return back()->with('success', 'Project "' . $project->name . '" has been rejected.');
+    }
+
+    /**
+     * Resubmit a rejected project for approval (creator only).
+     */
+    public function resubmit(Project $project)
+    {
+        $workspace = $this->getActiveWorkspace();
+        $user      = Auth::user();
+
+        if ($project->created_by !== $user->id) {
+            abort(403, 'Only the creator can resubmit this project.');
+        }
+
+        $project->update([
+            'approval_status' => 'pending',
+            'rejection_reason' => null
+        ]);
+
+        // Notify owner
+        $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first();
+        if ($owner) {
+            $owner->notify(new \App\Notifications\ProjectCreatedNotification($project, $user));
+        }
+
+        return redirect()->route('projects.show', $project)->with('success', 'Project resubmitted for approval!');
     }
 
     /**

@@ -19,6 +19,13 @@ Route::post('/register', [\App\Http\Controllers\AuthController::class, 'register
 Route::post('/login', [\App\Http\Controllers\AuthController::class, 'login']);
 Route::get('/verify-email/{token}', [\App\Http\Controllers\AuthController::class, 'verify']);
 Route::post('/logout', [\App\Http\Controllers\AuthController::class, 'logout'])->name('logout');
+Route::post('/resend-verification', [\App\Http\Controllers\AuthController::class, 'resendVerification'])->name('verification.resend');
+
+// ── Password Reset ────────────────────────────────────────────────────────────
+Route::get('/forgot-password',        [\App\Http\Controllers\PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('/forgot-password',       [\App\Http\Controllers\PasswordResetController::class, 'sendResetLink'])->name('password.email');
+Route::get('/reset-password/{token}', [\App\Http\Controllers\PasswordResetController::class, 'showResetForm'])->name('password.reset');
+Route::post('/reset-password',        [\App\Http\Controllers\PasswordResetController::class, 'resetPassword'])->name('password.update');
 
 // ── Workspace Setup (no workspace guard here — this IS the gate) ──────────────
 Route::middleware('auth')->group(function () {
@@ -42,6 +49,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/picture', [\App\Http\Controllers\ProfileController::class, 'updatePicture'])->name('profile.picture.update');
+    Route::get('/preferences', [\App\Http\Controllers\ProfileController::class, 'preferences'])->name('profile.preferences');
 
     // Workspace member management (owner only)
     Route::prefix('workspace/{workspace}')->name('workspace.')->group(function () {
@@ -95,11 +103,23 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
     Route::resource('projects', \App\Http\Controllers\ProjectController::class)->only(['index', 'create', 'store', 'show', 'update', 'destroy']);
     Route::post('/projects/{project}/approve', [\App\Http\Controllers\ProjectController::class, 'approve'])->name('projects.approve');
     Route::post('/projects/{project}/reject', [\App\Http\Controllers\ProjectController::class, 'reject'])->name('projects.reject');
+    Route::post('/projects/{project}/resubmit', [\App\Http\Controllers\ProjectController::class, 'resubmit'])->name('projects.resubmit');
     Route::post('/projects/{project}/transfer-ownership', [\App\Http\Controllers\ProjectController::class, 'transferOwnership'])->name('projects.transferOwnership');
     Route::post('/projects/{project}/thumbnail', [\App\Http\Controllers\ProjectController::class, 'uploadThumbnail'])->name('projects.thumbnail.upload');
 
     // Timesheet / Calendar
     Route::get('/timesheets', [\App\Http\Controllers\TimesheetController::class, 'index'])->name('timesheets.index');
+
+    // Notifications
+    Route::post('/notifications/mark-read', function () {
+        auth()->user()->unreadNotifications->markAsRead();
+        return back();
+    })->name('notifications.markAllRead');
+    Route::get('/notifications/{id}/read', function ($id) {
+        $notification = auth()->user()->notifications()->findOrFail($id);
+        $notification->markAsRead();
+        return redirect($notification->data['action_url'] ?? '/dashboard');
+    })->name('notifications.read');
 });
 
 // ── System Admin ──────────────────────────────────────────────────────────────
@@ -119,6 +139,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::patch('/users/{user}/status',   [\App\Http\Controllers\Admin\UserController::class, 'updateStatus'])->name('users.status');
     Route::delete('/users/{user}',         [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/users/search',            [\App\Http\Controllers\Admin\UserController::class, 'search'])->name('users.search');
+
+    Route::get('/projects',                [\App\Http\Controllers\Admin\ProjectController::class, 'index'])->name('projects.index');
+    Route::delete('/projects/{project}',   [\App\Http\Controllers\Admin\ProjectController::class, 'destroy'])->name('projects.destroy');
 
     Route::get('/tasks', [\App\Http\Controllers\Admin\TaskOverviewController::class, 'index'])
          ->name('tasks.index');

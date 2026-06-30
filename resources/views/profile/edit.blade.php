@@ -8,8 +8,10 @@
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<div class="max-w-4xl mx-auto space-y-8">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-8">
+<div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+    
+    <div class="lg:col-span-2 space-y-8">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-8">
         <h2 class="text-2xl font-black text-slate-800 mb-6">Personal Information</h2>
         
         <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
@@ -32,7 +34,7 @@
                         </div>
                     </template>
 
-                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm"
+                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-full"
                          @click="$dispatch('open-profile-logo-modal', { action: '{{ route('profile.picture.update') }}' })">
                         <i class='bx bx-camera text-white text-2xl'></i>
                     </div>
@@ -42,10 +44,20 @@
 
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                @php
+                    $canChangeName = !auth()->user()->profile_updated_at || auth()->user()->profile_updated_at->addDays(30)->isPast();
+                    $nameLockMsg = $canChangeName ? '' : 'You recently changed your name. You can change it again on ' . auth()->user()->profile_updated_at->addDays(30)->format('M d, Y') . '.';
+                @endphp
+
                 <!-- First Name -->
                 <div>
-                    <label for="first_name" class="block text-sm font-bold text-slate-700 mb-2">First Name</label>
-                    <input type="text" name="first_name" id="first_name" value="{{ old('first_name', auth()->user()->first_name) }}" class="block w-full rounded-xl border-0 py-2.5 px-4 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-medium transition-shadow" required>
+                    <label for="first_name" class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                        First Name 
+                        @if(!$canChangeName) <i class='bx bx-lock-alt text-slate-400' title="Locked for 30 days"></i> @endif
+                    </label>
+                    <input type="text" name="first_name" id="first_name" value="{{ old('first_name', auth()->user()->first_name) }}" 
+                        class="block w-full rounded-xl border-0 py-2.5 px-4 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-medium transition-shadow {{ !$canChangeName ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}" 
+                        @if(!$canChangeName) readonly @else required @endif>
                     @error('first_name')
                         <p class="mt-1 text-sm text-red-600 font-medium">{{ $message }}</p>
                     @enderror
@@ -53,21 +65,35 @@
 
                 <!-- Last Name -->
                 <div>
-                    <label for="last_name" class="block text-sm font-bold text-slate-700 mb-2">Last Name</label>
-                    <input type="text" name="last_name" id="last_name" value="{{ old('last_name', auth()->user()->last_name) }}" class="block w-full rounded-xl border-0 py-2.5 px-4 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-medium transition-shadow" required>
+                    <label for="last_name" class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                        Last Name
+                        @if(!$canChangeName) <i class='bx bx-lock-alt text-slate-400' title="Locked for 30 days"></i> @endif
+                    </label>
+                    <input type="text" name="last_name" id="last_name" value="{{ old('last_name', auth()->user()->last_name) }}" 
+                        class="block w-full rounded-xl border-0 py-2.5 px-4 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-medium transition-shadow {{ !$canChangeName ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}" 
+                        @if(!$canChangeName) readonly @else required @endif>
                     @error('last_name')
                         <p class="mt-1 text-sm text-red-600 font-medium">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
+            
+            @if(!$canChangeName)
+                <div class="mt-2 text-sm font-bold text-amber-600 flex items-center gap-1">
+                    <i class='bx bx-info-circle'></i> {{ $nameLockMsg }}
+                </div>
+            @endif
+            </div>
 
             <!-- Email -->
             <div>
-                <label for="email" class="block text-sm font-bold text-slate-700 mb-2">Email Address</label>
-                <input type="email" name="email" id="email" value="{{ old('email', auth()->user()->email) }}" class="block w-full rounded-xl border-0 py-2.5 px-4 text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 font-medium transition-shadow" required>
-                @error('email')
-                    <p class="mt-1 text-sm text-red-600 font-medium">{{ $message }}</p>
-                @enderror
+                <label for="email" class="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                    Email Address <i class='bx bx-lock-alt text-slate-400' title="Email cannot be changed"></i>
+                </label>
+                <input type="email" name="email" id="email" value="{{ auth()->user()->email }}" 
+                    class="block w-full rounded-xl border-0 py-2.5 px-4 bg-slate-100 text-slate-500 shadow-sm ring-1 ring-inset ring-slate-300 sm:text-sm sm:leading-6 font-medium cursor-not-allowed" 
+                    readonly>
+                <p class="mt-1.5 text-xs text-slate-500 font-bold">Your email address is managed by the system and cannot be changed.</p>
             </div>
 
             <hr class="border-slate-100 my-8">
@@ -98,6 +124,44 @@
                 </button>
             </div>
         </form>
+    </div>
+    <!-- Joined Workspaces Section -->
+    <div class="lg:col-span-1">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 flex flex-col h-fit">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-black text-slate-800">Joined Workspaces</h2>
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 text-xl shrink-0">
+                    <i class='bx bx-buildings'></i>
+                </div>
+            </div>
+            
+            <div class="flex flex-col gap-4">
+                @forelse(auth()->user()->workspaces as $workspace)
+                    <div class="p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all group flex items-center gap-4 bg-slate-50/50">
+                        @if($workspace->logo)
+                            <img src="{{ asset('storage/' . $workspace->logo) }}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0">
+                        @else
+                            <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg font-black border border-indigo-200 shrink-0">
+                                {{ strtoupper(substr($workspace->name, 0, 1)) }}
+                            </div>
+                        @endif
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-bold text-slate-900 truncate group-hover:text-indigo-700 transition-colors">{{ $workspace->name }}</h4>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="text-xs font-bold text-slate-500 capitalize">{{ $workspace->pivot->workspace_role }}</span>
+                                <span class="w-1 h-1 rounded-full bg-slate-300"></span>
+                                <span class="text-xs font-bold text-slate-400 truncate">Since {{ $workspace->pivot->joined_at ? \Carbon\Carbon::parse($workspace->pivot->joined_at)->format('M Y') : 'Recently' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="py-8 text-center text-slate-500">
+                        <i class='bx bx-ghost text-4xl text-slate-300 mb-2'></i>
+                        <p class="font-bold text-sm">You haven't joined any workspaces yet.</p>
+                    </div>
+                @endforelse
+            </div>
+        </div>
     </div>
 </div>
 

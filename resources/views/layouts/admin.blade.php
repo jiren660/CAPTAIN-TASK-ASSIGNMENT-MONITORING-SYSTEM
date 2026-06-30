@@ -36,15 +36,57 @@
                         </i>
                     </button>
 
-                    <!-- Profile dropdown mockup -->
-                    <div class="relative flex items-center gap-3 border-l border-slate-200 pl-4 ml-2">
+                    <!-- Profile dropdown -->
+                    <div class="relative flex items-center gap-3 border-l border-slate-200 pl-4 ml-2" x-data="{ profileOpen: false }">
                         <div class="flex flex-col items-end hidden sm:flex">
-                            <span class="text-sm font-bold text-slate-700">System Admin</span>
+                            <span class="text-sm font-bold text-slate-700">{{ auth()->check() ? auth()->user()->first_name . ' ' . auth()->user()->last_name : 'System Admin' }}</span>
                             <span class="text-xs font-bold text-slate-500">Administrator</span>
                         </div>
-                        <button class="flex text-sm border-2 border-transparent rounded-full focus:outline-none focus:border-slate-300 transition">
-                            <img class="h-8 w-8 rounded-full" src="https://ui-avatars.com/api/?name=System+Admin&background=e0e7ff&color=4f46e5" alt="">
+                        <button @click="profileOpen = !profileOpen" @click.away="profileOpen = false" class="flex text-sm border-2 border-transparent rounded-full focus:outline-none focus:border-indigo-300 transition ring-2 ring-transparent hover:ring-indigo-100">
+                            @if(auth()->check() && auth()->user()->profile_picture)
+                                <img class="h-9 w-9 rounded-full object-cover" src="{{ asset('storage/' . auth()->user()->profile_picture) }}" alt="">
+                            @else
+                                <div class="h-9 w-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">
+                                    {{ auth()->check() ? strtoupper(substr(auth()->user()->first_name, 0, 1) . substr(auth()->user()->last_name, 0, 1)) : 'AD' }}
+                                </div>
+                            @endif
                         </button>
+
+                        <!-- Dropdown Menu -->
+                        <div x-show="profileOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-200"
+                             x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-150"
+                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                             class="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-100 overflow-hidden z-50">
+                            
+                            @if(auth()->check())
+                            <!-- Profile Header -->
+                            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/50">
+                                <p class="text-sm font-bold text-slate-900">{{ auth()->user()->first_name }} {{ auth()->user()->last_name }}</p>
+                                <p class="text-xs font-medium text-slate-500 truncate mt-0.5">{{ auth()->user()->email }}</p>
+                            </div>
+
+                            <!-- Links -->
+                            <div class="py-2">
+                                <a href="{{ route('profile.edit') }}" class="flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors">
+                                    <i class='bx bx-user text-lg text-slate-400'></i> My Profile
+                                </a>
+                            </div>
+
+                            <!-- Logout -->
+                            <div class="py-2 border-t border-slate-100">
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
+                                        <i class='bx bx-log-out text-lg text-red-400'></i> Sign Out
+                                    </button>
+                                </form>
+                            </div>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </div>

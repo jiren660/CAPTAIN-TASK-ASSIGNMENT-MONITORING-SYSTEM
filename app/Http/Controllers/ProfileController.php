@@ -29,16 +29,23 @@ class ProfileController extends Controller
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'profile_picture' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:10240'],
             'password' => ['nullable', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ]);
 
-        $user->fill([
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'],
-            'email' => $validated['email'],
-        ]);
+        $nameChanged = $user->first_name !== $validated['first_name'] || $user->last_name !== $validated['last_name'];
+
+        if ($nameChanged) {
+            if ($user->profile_updated_at && $user->profile_updated_at->addDays(30)->isFuture()) {
+                return back()->withErrors(['first_name' => 'You can only change your name once every 30 days.'])->withInput();
+            }
+            
+            $user->fill([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'profile_updated_at' => now(),
+            ]);
+        }
 
         if ($request->hasFile('profile_picture')) {
             // Delete old picture if exists
@@ -82,6 +89,16 @@ class ProfileController extends Controller
         return response()->json([
             'success' => true,
             'url' => Storage::url($path)
+        ]);
+    }
+
+    /**
+     * Display the user's preferences form.
+     */
+    public function preferences(Request $request)
+    {
+        return view('profile.preferences', [
+            'user' => $request->user(),
         ]);
     }
 }

@@ -142,8 +142,33 @@ class TaskController extends Controller
     {
         $workspaceId = session('active_workspace_id');
         $workspace   = Workspace::findOrFail($workspaceId);
-        $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
-        $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
+        $user = Auth::user();
+        
+        if ($workspace->getUserRole($user) === 'guest') {
+            return redirect()->route('tasks.index')->with('error', 'Guests cannot create tasks.');
+        }
+
+        $isOwner = $workspace->getUserRole($user) === 'owner';
+
+        $projectFilter = function ($q) use ($isOwner, $user) {
+            $q->where('approval_status', 'approved');
+            if (!$isOwner) {
+                $q->where(function($sq) use ($user) {
+                    $sq->where('is_public', true)
+                       ->orWhere('created_by', $user->id)
+                       ->orWhereHas('tasks.assignees', fn($aq) => $aq->where('users.id', $user->id));
+                });
+            }
+        };
+
+        $spaces = Space::where('workspace_id', $workspaceId)
+            ->with(['projects' => $projectFilter])
+            ->get();
+            
+        $standaloneProjects = Project::where('workspace_id', $workspaceId)
+            ->whereNull('space_id')
+            ->where($projectFilter)
+            ->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
         
         $selectedProjectId = $request->get('project_id');
@@ -160,6 +185,13 @@ class TaskController extends Controller
      */
     public function store(Request $request)
     {
+        $workspaceId = session('active_workspace_id');
+        $workspace   = Workspace::findOrFail($workspaceId);
+        
+        if ($workspace->getUserRole(Auth::user()) === 'guest') {
+            return redirect()->route('tasks.index')->with('error', 'Guests cannot create tasks.');
+        }
+
         if ($request->filled('due_date') && $request->filled('due_time')) {
             $request->merge([
                 'due_date' => $request->input('due_date') . ' ' . $request->input('due_time')
@@ -178,8 +210,6 @@ class TaskController extends Controller
         ];
 
         $validated = $request->validate($rules);
-
-        $workspaceId = session('active_workspace_id');
 
         $task = Task::create([
             ...$validated,
@@ -228,7 +258,7 @@ class TaskController extends Controller
         $isAssignee     = $task->assignees->contains('id', $user->id);
         $isTaskCreator  = $task->creator_id === $user->id;
         $isPrivileged   = in_array($userRole, ['owner', 'space_admin']) || $user->is_system_admin;
-        $canInteract    = $isAssignee || $isTaskCreator || $isPrivileged;
+        $canInteract    = ($userRole !== 'guest') && ($isAssignee || $isTaskCreator || $isPrivileged);
 
         // Build comment author role labels: for each unique user in comments, get their role
         $commentUserIds = $task->comments
@@ -294,8 +324,25 @@ class TaskController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $spaces      = Space::where('workspace_id', $workspaceId)->with('projects')->get();
-        $standaloneProjects = Project::where('workspace_id', $workspaceId)->whereNull('space_id')->get();
+        $projectFilter = function ($q) use ($isOwnerOrAdmin, $user) {
+            $q->where('approval_status', 'approved');
+            if (!$isOwnerOrAdmin) {
+                $q->where(function($sq) use ($user) {
+                    $sq->where('is_public', true)
+                       ->orWhere('created_by', $user->id)
+                       ->orWhereHas('tasks.assignees', fn($aq) => $aq->where('users.id', $user->id));
+                });
+            }
+        };
+
+        $spaces = Space::where('workspace_id', $workspaceId)
+            ->with(['projects' => $projectFilter])
+            ->get();
+            
+        $standaloneProjects = Project::where('workspace_id', $workspaceId)
+            ->whereNull('space_id')
+            ->where($projectFilter)
+            ->get();
         $members     = $this->getAssignableMembers($workspace, Auth::user());
         $task->load(['assignees', 'project']);
 
@@ -350,6 +397,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldStatus . ' to ' . $validated['status'],
             ]);
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $validated['status'] . ' for task');
         }
 
         $task->assignees()->sync($validated['assignees'] ?? []);
@@ -363,6 +411,10 @@ class TaskController extends Controller
      */
     public function updateStatus(Request $request, Task $task)
     {
+        $workspace = Workspace::findOrFail(session('active_workspace_id'));
+        if ($workspace->getUserRole(Auth::user()) === 'guest') {
+            abort(403, 'Guests cannot modify tasks.');
+        }
         $request->validate(['status' => 'required|in:To Do,In Progress,In Review,Blocked,Done']);
         
         $oldStatus = $task->status;
@@ -377,6 +429,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldStatus . ' to ' . $newStatus,
             ]);
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $newStatus . ' for task');
         }
 
         if ($request->expectsJson()) {
@@ -390,6 +443,10 @@ class TaskController extends Controller
      */
     public function updateField(Request $request, Task $task)
     {
+        $workspace = Workspace::findOrFail(session('active_workspace_id'));
+        if ($workspace->getUserRole(Auth::user()) === 'guest') {
+            abort(403, 'Guests cannot modify tasks.');
+        }
         $validated = $request->validate([
             'field' => 'required|string|in:status,priority,due_date',
             'value' => 'nullable',
@@ -416,6 +473,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldValue . ' to ' . $value,
             ]);
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $value . ' for task');
         }
 
         if ($request->expectsJson()) {
@@ -468,6 +526,18 @@ class TaskController extends Controller
         }
 
         $task->comments()->create($commentData);
+
+        // Determine action message based on attachment
+        $actionMessage = 'sent a comment on task';
+        if ($request->hasFile('attachment')) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'])) {
+                $actionMessage = 'sent an image on task';
+            } else {
+                $actionMessage = 'sent a file on task';
+            }
+        }
+        $this->notifyTaskSubscribers($task, $actionMessage);
 
         return back()->with('success', 'Comment posted successfully.');
     }
@@ -606,5 +676,48 @@ class TaskController extends Controller
         }
 
         return $query->get();
+    }
+
+    /**
+     * Notify task subscribers (assignees and space admins/owner).
+     */
+    private function notifyTaskSubscribers(Task $task, string $actionMessage)
+    {
+        $user = Auth::user();
+        if (!$user) return;
+
+        $workspaceId = session('active_workspace_id');
+        if (!$workspaceId) return;
+
+        $workspace = Workspace::find($workspaceId);
+        if (!$workspace) return;
+
+        $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first();
+        
+        $recipients = collect();
+        if ($owner && $owner->id !== $user->id) {
+            $recipients->push($owner);
+        }
+        
+        foreach ($task->assignees as $assignee) {
+            if ($assignee->id !== $user->id) {
+                $recipients->push($assignee);
+            }
+        }
+        
+        if ($task->project && $task->project->space) {
+            $spaceAdmins = $task->project->space->members()->wherePivot('role', 'space_admin')->get();
+            foreach ($spaceAdmins as $admin) {
+                if ($admin->id !== $user->id) {
+                    $recipients->push($admin);
+                }
+            }
+        }
+        
+        $recipients = $recipients->unique('id');
+        
+        foreach ($recipients as $recipient) {
+            $recipient->notify(new \App\Notifications\TaskUpdatedNotification($task, $user, $actionMessage));
+        }
     }
 }

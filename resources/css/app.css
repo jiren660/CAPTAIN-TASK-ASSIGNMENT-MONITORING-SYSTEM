@@ -66,3 +66,8 @@
 .cropper-face {
     border-radius: 50%;
 }
+
+/* Hide Alpine elements before initialization */
+[x-cloak] {
+    display: none !important;
+}

@@ -22,7 +22,7 @@
 
 <div class="pb-12" x-data="yearCalendarComponent({ tasks: window.calendarTasks })">
     
-    <div class="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm flex flex-col h-full min-h-[650px]">
+    <div class="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm flex flex-col min-h-[650px]">
         {{-- Calendar Controller Header --}}
         <div class="flex flex-col sm:flex-row justify-between items-center gap-4 border-b border-slate-100 pb-6 mb-6 shrink-0">
             <div>

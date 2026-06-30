@@ -3,9 +3,15 @@
 @section('header_title', 'Project Details')
 
 @section('content')
-<!-- Cropper.js CSS & JS -->
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<style>
+    .ql-toolbar.ql-snow { border: 1px solid #e2e8f0; border-top-left-radius: 1rem; border-top-right-radius: 1rem; background-color: #f8fafc; }
+    .ql-container.ql-snow { border: 1px solid #e2e8f0; border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
+    .ql-editor { min-height: 120px; }
+</style>
 
 <div class="max-w-7xl mx-auto space-y-6 pb-12">
     {{-- ── Back Button ────────────────────────────────────────────────── --}}
@@ -21,8 +27,8 @@
         <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"></div>
         <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
         
-        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div class="flex items-center gap-6">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-start justify-between gap-6">
+            <div class="flex items-start gap-6">
                 <!-- Thumbnail -->
                 <div class="relative group w-24 h-24 shrink-0 rounded-full overflow-hidden shadow-sm border-4 border-white/20 bg-indigo-900/50" 
                      x-data="{ logoUrl: '{{ $project->thumbnail ? Storage::url($project->thumbnail) : '' }}' }"
@@ -47,17 +53,23 @@
                 </div>
 
                 <div>
-                    @if($project->space)
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest mb-3 border border-white/10">
-                        <i class='bx bx-folder'></i> {{ $project->space->name }}
-                    </span>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2 mb-3">
+                        @if($project->space)
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/20 text-indigo-50 uppercase tracking-widest border border-white/10 shadow-sm">
+                            <i class='bx bx-folder'></i> {{ $project->space->name }}
+                        </span>
+                        @endif
+                        
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border shadow-sm {{ $project->is_public ? 'bg-emerald-400/20 text-emerald-100 border-emerald-400/30' : 'bg-slate-800/40 text-slate-200 border-slate-700/50' }}" title="{{ $project->is_public ? 'Visible to everyone in this workspace' : 'Only visible to workspace owners, project creators, and assignees' }}">
+                            <i class='bx {{ $project->is_public ? "bx-globe" : "bx-lock-alt" }}'></i> {{ $project->is_public ? 'Public' : 'Private' }}
+                        </span>
+                    </div>
                     <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
                         {{ $project->name }}
                     </h1>
-                    <p class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl">
-                        {{ $project->description ?: 'No description provided.' }}
-                    </p>
+                    <div class="text-indigo-100 font-medium text-sm md:text-base mt-2 max-w-2xl prose prose-invert prose-sm">
+                        {!! $project->description ?: 'No description provided.' !!}
+                    </div>
                 </div>
             </div>
             
@@ -68,6 +80,18 @@
                     <i class='bx {{ $project->approval_status === "pending" ? "bx-time-five" : "bx-x-circle" }}'></i>
                     {{ ucfirst($project->approval_status) }}
                 </span>
+                @if($isOwner && $project->approval_status === 'pending')
+                    <form method="POST" action="{{ route('projects.approve', $project) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
+                            <i class='bx bx-check-circle text-base'></i> Approve
+                        </button>
+                    </form>
+                    <button type="button" @click="$dispatch('open-reject-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.reject', $project) }}' })"
+                            class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-red-500 hover:text-white text-red-100 border border-red-300/30 rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
+                        <i class='bx bx-x-circle text-base'></i> Reject
+                    </button>
+                @endif
                 @endif
                 @if($isOwner)
                 <button type="button"
@@ -75,6 +99,14 @@
                         @click="$dispatch('open-transfer-ownership', { projectId: '{{ $project->id }}' })"
                         class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-sm transition-colors backdrop-blur-sm cursor-pointer">
                     <i class='bx bx-transfer text-base'></i> Transfer Creator
+                </button>
+                @endif
+                @if($isCreator || $isOwner)
+                <button type="button"
+                        x-data
+                        @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', due_date: '{{ $project->due_date ? $project->due_date->format('Y-m-d') : '' }}', due_time: '{{ $project->due_date ? $project->due_date->format('H:i') : '' }}', is_public: {{ $project->is_public ? 'true' : 'false' }}, action: '{{ route('projects.update', $project) }}' })"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-sm transition-colors backdrop-blur-sm cursor-pointer">
+                    <i class='bx bx-edit text-base'></i> Edit Project
                 </button>
                 @endif
             </div>
@@ -116,7 +148,7 @@
 
                 <div class="p-5">
                     {{-- Grid View --}}
-                    <div x-show="viewMode === 'grid'" class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    <div x-show="viewMode === 'grid'" x-cloak class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                         @foreach($pinnedAttachments as $patt)
                             @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
                             <div class="group relative rounded-xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-indigo-300 transition-all flex flex-col overflow-hidden h-full">
@@ -157,7 +189,7 @@
                     </div>
 
                     {{-- List View --}}
-                    <div x-show="viewMode === 'list'" class="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+                    <div x-show="viewMode === 'list'" x-cloak class="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
                         @foreach($pinnedAttachments as $patt)
                             @php $pExt = strtolower(pathinfo($patt->attachment_path, PATHINFO_EXTENSION)); $pIsImg = in_array($pExt, ['png','jpg','jpeg','gif','svg','webp']); @endphp
                             <div class="flex items-center gap-4 px-5 py-3 hover:bg-slate-50/50 transition-colors group">
@@ -207,7 +239,7 @@
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-600 border border-red-200">
                             <i class='bx bx-lock-alt'></i> Rejected – no new tasks allowed
                         </span>
-                    @else
+                    @elseif($userRole !== 'guest')
                         <a href="{{ route('tasks.create', ['project_id' => $project->id]) }}" data-nav-link class="text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1">
                             <i class='bx bx-plus text-sm'></i> New Task
                         </a>
@@ -312,11 +344,28 @@
                         </div>
                         <h3 class="font-extrabold text-sm text-red-700">Request Rejected</h3>
                     </div>
-                    <p class="text-xs text-slate-500 font-medium mb-4">This project was rejected by the workspace owner. You can only delete it.</p>
-                    <button type="button" @click="confirmDel = true"
-                            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer">
-                        <i class='bx bx-trash'></i> Delete Project
-                    </button>
+                    <p class="text-xs text-slate-500 font-medium mb-3">This project was rejected by the workspace owner. You can edit its details and resubmit for another approval attempt, or delete it permanently.</p>
+                    
+                    @if($project->rejection_reason)
+                    <div class="mb-4 bg-red-50 border border-red-100 rounded-xl p-3 shadow-inner">
+                        <h4 class="text-[10px] font-black uppercase text-red-400 mb-1 tracking-wider">Reason for Rejection</h4>
+                        <p class="text-xs text-red-700 font-medium whitespace-pre-wrap">{{ $project->rejection_reason }}</p>
+                    </div>
+                    @endif
+
+                    <div class="flex flex-col gap-2">
+                        <form method="POST" action="{{ route('projects.resubmit', $project) }}">
+                            @csrf
+                            <button type="submit"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer">
+                                <i class='bx bx-refresh'></i> Resubmit for Approval
+                            </button>
+                        </form>
+                        <button type="button" @click="confirmDel = true"
+                                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer border border-red-200">
+                            <i class='bx bx-trash'></i> Delete Project
+                        </button>
+                    </div>
                 @endif
 
                 {{-- Delete confirmation modal --}}
@@ -404,7 +453,7 @@
                     {{-- Created At --}}
                     <div class="py-3 flex items-center justify-between">
                         <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Created On</span>
-                        <span class="text-slate-700 font-bold">{{ $project->created_at->format('M d, Y') }}</span>
+                        <span class="text-slate-700 font-bold">{{ $project->created_at->format('M d, Y g:i A') }}</span>
                     </div>
 
                     {{-- Due Date --}}
@@ -412,7 +461,7 @@
                     <div class="py-3 flex items-center justify-between">
                         <span class="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Due Date</span>
                         <div class="flex flex-col items-end">
-                            <span class="{{ $project->due_date->isPast() ? 'text-red-600' : 'text-slate-700' }}">{{ $project->due_date->format('M d, Y') }}</span>
+                            <span class="{{ $project->due_date->isPast() ? 'text-red-600' : 'text-slate-700' }}">{{ $project->due_date->format('M d, Y g:i A') }}</span>
                             @if($project->due_date->isPast())
                                 <span class="text-[8px] text-red-500 font-black uppercase mt-0.5">Overdue</span>
                             @endif
@@ -466,9 +515,9 @@
         <div x-show="open" @click.away="open = false"
              x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
              x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-             class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+             class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200">
 
-            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60 rounded-t-2xl">
                 <div>
                     <h3 class="font-extrabold text-slate-800 text-base">Transfer Project Creator</h3>
                     <p class="text-xs text-slate-500 font-medium mt-0.5">Assign a new creator/owner for this project.</p>
@@ -482,21 +531,106 @@
                 @csrf
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2">Current Creator</label>
-                    <div class="flex items-center gap-2 px-4 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                        <x-avatar :user="$project->creator" size="w-7 h-7" textSize="text-[10px]" />
-                        <span class="text-sm font-bold text-slate-800">{{ $project->creator?->first_name }} {{ $project->creator?->last_name }}</span>
+                    <div class="flex items-center gap-3 px-4 py-3 bg-slate-50 rounded-xl border border-slate-200">
+                        <x-avatar :user="$project->creator" size="w-10 h-10" textSize="text-xs" />
+                        <div class="flex flex-col">
+                            <span class="text-sm font-extrabold text-slate-800">{{ $project->creator?->first_name }} {{ $project->creator?->last_name }}</span>
+                            <span class="text-xs font-medium text-slate-500">{{ $project->creator?->email }}</span>
+                        </div>
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2" for="new_creator_id">Transfer To <span class="text-red-500">*</span></label>
-                    <select name="new_creator_id" id="new_creator_id" required
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all cursor-pointer">
-                        <option value="">— Select a member —</option>
-                        @foreach($workspaceMembers as $wm)
-                        <option value="{{ $wm->id }}">{{ $wm->first_name }} {{ $wm->last_name }} ({{ $wm->pivot->workspace_role ?? 'member' }})</option>
-                        @endforeach
-                    </select>
+                    <div x-data="{
+                            open: false,
+                            search: '',
+                            selected: null,
+                            members: [
+                                @foreach($workspaceMembers->filter(fn($wm) => $wm->pivot->workspace_role !== 'guest' && $wm->id !== $project->creator_id) as $wm)
+                                { 
+                                    id: '{{ $wm->id }}', 
+                                    name: '{{ addslashes($wm->first_name . ' ' . $wm->last_name) }}',
+                                    email: '{{ addslashes($wm->email) }}',
+                                    role: '{{ $wm->pivot->workspace_role ?? 'member' }}',
+                                    avatarUrl: '{{ $wm->profile_picture ? Storage::url($wm->profile_picture) : '' }}',
+                                    initials: '{{ strtoupper(substr($wm->first_name, 0, 1) . substr($wm->last_name, 0, 1)) }}'
+                                },
+                                @endforeach
+                            ],
+                            get filteredMembers() {
+                                if (this.search === '') return this.members;
+                                return this.members.filter(m => (m.name + ' ' + m.email).toLowerCase().includes(this.search.toLowerCase()));
+                            },
+                            selectMember(member) {
+                                this.selected = member;
+                                this.open = false;
+                                this.search = '';
+                            }
+                        }" class="relative">
+                        
+                        <input type="hidden" name="new_creator_id" :value="selected?.id" required>
+                        
+                        <button type="button" @click="open = !open" @click.away="open = false" 
+                                class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-left transition-all flex items-center justify-between group hover:border-indigo-300 shadow-sm">
+                            
+                            <template x-if="!selected">
+                                <span class="text-slate-500 font-medium text-sm">— Select a member —</span>
+                            </template>
+                            
+                            <template x-if="selected">
+                                <div class="flex items-center gap-3">
+                                    <template x-if="selected.avatarUrl">
+                                        <img :src="selected.avatarUrl" class="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200">
+                                    </template>
+                                    <template x-if="!selected.avatarUrl">
+                                        <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0 border border-indigo-100" x-text="selected.initials"></div>
+                                    </template>
+                                    <div class="flex flex-col min-w-0">
+                                        <span class="text-sm font-bold text-slate-800 truncate" x-text="selected.name"></span>
+                                        <span class="text-[10px] font-medium text-slate-500 truncate" x-text="selected.email"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            
+                            <i class='bx bx-chevron-down text-xl text-slate-400 group-hover:text-indigo-500 transition-colors'></i>
+                        </button>
+                        
+                        <div x-show="open" x-cloak
+                             x-transition.opacity.duration.200ms
+                             class="absolute z-10 w-full mt-2 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden">
+                            <div class="p-2 border-b border-slate-100 bg-slate-50/50">
+                                <div class="relative">
+                                    <i class='bx bx-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400'></i>
+                                    <input type="text" x-model="search" placeholder="Search members..." 
+                                           class="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all">
+                                </div>
+                            </div>
+                            <div class="max-h-60 overflow-y-auto p-2 space-y-1">
+                                <template x-if="filteredMembers.length === 0">
+                                    <div class="px-4 py-3 text-sm text-slate-500 text-center font-medium italic">No members found.</div>
+                                </template>
+                                <template x-for="member in filteredMembers" :key="member.id">
+                                    <button type="button" @click="selectMember(member)"
+                                            class="w-full flex items-center gap-3 px-3 py-2 hover:bg-slate-50 rounded-lg transition-colors text-left group">
+                                        <template x-if="member.avatarUrl">
+                                            <img :src="member.avatarUrl" class="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200">
+                                        </template>
+                                        <template x-if="!member.avatarUrl">
+                                            <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0 border border-indigo-100 group-hover:bg-indigo-100 transition-colors" x-text="member.initials"></div>
+                                        </template>
+                                        <div class="flex flex-col flex-1 min-w-0">
+                                            <div class="flex items-center justify-between">
+                                                <span class="text-sm font-bold text-slate-800 truncate" x-text="member.name"></span>
+                                                <span class="text-[9px] px-1.5 py-0.5 rounded border border-slate-200 bg-white text-slate-500 font-bold uppercase tracking-wider" x-text="member.role"></span>
+                                            </div>
+                                            <span class="text-[10px] font-medium text-slate-500 truncate" x-text="member.email"></span>
+                                        </div>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex justify-end gap-3 pt-2">
@@ -570,6 +704,130 @@
         </div>
     </div>
 </div>
+
+<!-- Edit Project Modal -->
+<div x-data="{ open: false, id: '', name: '', description: '', space_id: '', due_date: '', due_time: '', is_public: true }"
+     x-show="open"
+     x-on:open-edit-project-modal.window="open = true; id = $event.detail.id; name = $event.detail.name; description = $event.detail.description; space_id = $event.detail.space_id; due_date = $event.detail.due_date; due_time = $event.detail.due_time; is_public = $event.detail.is_public; $nextTick(() => { $refs.editProjectForm.action = $event.detail.action })"
+     @keydown.escape.window="open = false"
+     class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg flex flex-col">
+                
+                <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                    <h3 class="font-extrabold text-lg text-slate-800">Edit Project</h3>
+                    <button type="button" @click="open = false" class="text-slate-400 hover:text-slate-600 transition-colors">
+                        <i class='bx bx-x text-2xl'></i>
+                    </button>
+                </div>
+                
+                <form method="POST" x-ref="editProjectForm" class="p-6 space-y-5">
+                    @csrf
+                    @method('PATCH')
+
+                    @if($isOwner)
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Space <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <select name="space_id" x-model="space_id"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all cursor-pointer">
+                            <option value="">— No Space (Standalone Project) —</option>
+                            @foreach($spaces as $space)
+                                <option value="{{ $space->id }}">{{ $space->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @else
+                    <input type="hidden" name="space_id" x-model="space_id">
+                    @endif
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Project Name</label>
+                        <input name="name" type="text" x-model="name" required
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all"
+                            placeholder="e.g. Website Redesign">
+                    </div>
+
+                    {{-- Visibility Toggle --}}
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Project Visibility</label>
+                        <div class="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" name="is_public" value="1" class="sr-only peer" x-model="is_public">
+                                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800">Public Project</p>
+                                <p class="text-[11px] font-medium text-slate-500 mt-0.5 leading-snug">When enabled, anyone in the workspace can view this project. When disabled, only the workspace owner, project creator, and task assignees can access it.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Due Date & Time <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <div class="flex gap-2">
+                            <input name="due_date" type="date" x-model="due_date"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all shadow-sm">
+                            <input name="due_time" type="time" x-model="due_time"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all shadow-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <div x-data="{
+                                 init() {
+                                     const quill = new Quill(this.$refs.editor, {
+                                         theme: 'snow',
+                                         placeholder: 'Project description...',
+                                         modules: {
+                                             toolbar: [
+                                                 ['bold', 'italic', 'underline', 'strike'],
+                                                 [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                                                 ['link'],
+                                                 ['clean']
+                                             ]
+                                         }
+                                     });
+                                     
+                                     this.$watch('description', value => {
+                                         if(quill.root.innerHTML !== value) {
+                                            quill.root.innerHTML = value || '';
+                                         }
+                                     });
+                                     quill.on('text-change', () => {
+                                         description = quill.root.innerHTML;
+                                     });
+                                 }
+                             }" class="bg-white rounded-xl overflow-hidden relative z-10">
+                            <div x-ref="editor"></div>
+                        </div>
+                        <input type="hidden" name="description" :value="description">
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" @click="open = false"
+                            class="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors">Cancel</button>
+                        <button type="submit"
+                            class="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 <script>
     function projectThumbnailUpload() {
@@ -892,3 +1150,50 @@
 @endif
 
 @endsection
+
+<!-- Reject Project Confirmation Modal -->
+<div x-data="{ open: false, name: '' }"
+     x-show="open"
+     x-on:open-reject-project-modal.window="open = true; name = $event.detail.name; $nextTick(() => { $refs.rejectProjectForm.action = $event.detail.action })"
+     @keydown.escape.window="open = false"
+     class="relative z-[110]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-8 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-8 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                
+                <form method="POST" x-ref="rejectProjectForm">
+                    @csrf
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                <i class='bx bx-x text-xl text-red-600'></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                                <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Reject <span x-text="name"></span></h3>
+                                <div class="mt-4 w-full text-left">
+                                    <label class="block text-xs font-bold text-slate-700 mb-2">Reason for Rejection <span class="text-red-500">*</span></label>
+                                    <textarea name="rejection_reason" rows="3" required
+                                              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 font-medium text-sm outline-none transition-all resize-none placeholder-slate-400"
+                                              placeholder="Provide feedback on why this project is being rejected..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-4 flex justify-end items-center gap-3 border-t border-slate-100">
+                        <button type="button" @click="open = false" class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">Cancel</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap">Confirm Rejection</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

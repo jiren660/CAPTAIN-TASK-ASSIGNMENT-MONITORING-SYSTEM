@@ -15,6 +15,7 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name', 'last_name', 'email', 'profile_picture', 'password',
         'status', 'verification_token', 'email_verified_at', 'is_system_admin',
+        'profile_updated_at'
     ];
 
     protected $hidden = [
@@ -25,9 +26,10 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'is_system_admin'   => 'boolean',
+            'email_verified_at'  => 'datetime',
+            'password'           => 'hashed',
+            'is_system_admin'    => 'boolean',
+            'profile_updated_at' => 'datetime',
         ];
     }
 

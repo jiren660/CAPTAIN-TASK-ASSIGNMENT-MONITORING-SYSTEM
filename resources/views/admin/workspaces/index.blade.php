@@ -4,14 +4,14 @@
 @section('header_title', 'Workspace Management')
 
 @section('content')
-    <div class="mb-6 flex justify-between items-center">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-slate-800">Workspaces</h2>
-            <p class="text-slate-500 font-bold text-sm mt-1">Provision and manage all tenant workspaces.</p>
+            <h2 class="text-2xl font-black text-slate-900 tracking-tight">Workspaces</h2>
+            <p class="text-sm text-slate-500 font-medium mt-0.5">Provision and manage all tenant workspaces.</p>
         </div>
         <button onclick="document.getElementById('create-workspace-modal').classList.remove('hidden')"
-            class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-5 rounded-xl shadow-sm transition-colors flex items-center gap-2">
-            <i class='bx bx-plus text-lg'></i> New Workspace
+            class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-sm shadow-indigo-600/20 transition-colors">
+            <i class='bx bx-plus text-base'></i> New Workspace
         </button>
     </div>
 
@@ -25,6 +25,50 @@
             <i class='bx bx-error-circle text-xl'></i> {{ session('error') }}
         </div>
     @endif
+
+    <!-- Search bar -->
+    <div class="mb-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <form method="GET" action="{{ route('admin.workspaces.index') }}" class="flex flex-col sm:flex-row gap-3 flex-wrap"
+              @submit.prevent="const url = new URL($el.action); url.search = new URLSearchParams(new FormData($el)).toString(); window.pjaxNavigate(url.toString())">
+            <div class="relative flex-1 min-w-[250px]">
+                <i class='bx bx-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg'></i>
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by name, description, or join code..."
+                       class="w-full pl-11 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-slate-50">
+            </div>
+            
+            <select name="type" @change="$el.form.dispatchEvent(new Event('submit', { cancelable: true }))"
+                    class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
+                <option value="">All Types</option>
+                <option value="company" {{ request('type') === 'company' ? 'selected' : '' }}>Company</option>
+                <option value="team" {{ request('type') === 'team' ? 'selected' : '' }}>Team</option>
+                <option value="personal" {{ request('type') === 'personal' ? 'selected' : '' }}>Personal</option>
+            </select>
+
+            <select name="sort" @change="$el.form.dispatchEvent(new Event('submit', { cancelable: true }))"
+                    class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
+                <option value="created_at" {{ request('sort') === 'created_at' || !request('sort') ? 'selected' : '' }}>Sort: Date Created</option>
+                <option value="name" {{ request('sort') === 'name' ? 'selected' : '' }}>Sort: Name</option>
+                <option value="type" {{ request('sort') === 'type' ? 'selected' : '' }}>Sort: Type</option>
+            </select>
+            
+            <select name="dir" @change="$el.form.dispatchEvent(new Event('submit', { cancelable: true }))"
+                    class="px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 cursor-pointer">
+                <option value="desc" {{ request('dir') === 'desc' || !request('dir') ? 'selected' : '' }}>Desc</option>
+                <option value="asc" {{ request('dir') === 'asc' ? 'selected' : '' }}>Asc</option>
+            </select>
+
+            <div class="flex gap-2">
+                <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors">Apply</button>
+                @if(request()->except('page'))
+                <a href="{{ route('admin.workspaces.index') }}"
+                   @click.prevent="window.pjaxNavigate($el.href)"
+                   class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors flex items-center gap-1">
+                    <i class='bx bx-x'></i> Clear
+                </a>
+                @endif
+            </div>
+        </form>
+    </div>
 
     <!-- Workspaces Table -->
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
@@ -44,10 +88,21 @@
                     @php $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first(); @endphp
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="py-4 px-6">
-                            <div class="font-bold text-slate-900">{{ $workspace->name }}</div>
-                            @if($workspace->description)
-                                <div class="text-xs text-slate-400 font-medium mt-0.5 truncate max-w-[180px]">{{ $workspace->description }}</div>
-                            @endif
+                            <div class="flex items-center gap-3">
+                                @if($workspace->logo)
+                                    <img src="{{ asset('storage/' . $workspace->logo) }}" class="w-9 h-9 rounded-xl object-cover border border-slate-200 flex-shrink-0" alt="">
+                                @else
+                                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm font-black border border-indigo-100 flex-shrink-0">
+                                        {{ strtoupper(substr($workspace->name, 0, 1)) }}
+                                    </div>
+                                @endif
+                                <div>
+                                    <div class="font-bold text-slate-900">{{ $workspace->name }}</div>
+                                    @if($workspace->description)
+                                        <div class="text-xs text-slate-400 font-medium mt-0.5 truncate max-w-[200px]">{{ $workspace->description }}</div>
+                                    @endif
+                                </div>
+                            </div>
                         </td>
                         <td class="py-4 px-6">
                             @php $typeColors = ['company' => 'bg-blue-100 text-blue-700', 'team' => 'bg-purple-100 text-purple-700', 'personal' => 'bg-slate-100 text-slate-600']; @endphp
@@ -77,6 +132,16 @@
             </tbody>
         </table>
     </div>
+
+    {{-- Pagination --}}
+    @if($workspaces->hasPages())
+    <div class="mt-4 px-6 py-4 bg-white border border-slate-200 rounded-2xl shadow-sm flex items-center justify-between"
+         @click="if($event.target.tagName === 'A' || $event.target.closest('a')) { $event.preventDefault(); window.pjaxNavigate($event.target.closest('a').href); }">
+        <div class="text-sm text-slate-500 font-medium w-full">
+            {{ $workspaces->links() }}
+        </div>
+    </div>
+    @endif
 
     <!-- Create Workspace Modal -->
     <div id="create-workspace-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">

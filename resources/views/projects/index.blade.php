@@ -3,6 +3,13 @@
 @section('header_title', 'Projects Overview')
 
 @section('content')
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
+<style>
+    .ql-toolbar.ql-snow { border: 1px solid #e2e8f0; border-top-left-radius: 1rem; border-top-right-radius: 1rem; background-color: #f8fafc; }
+    .ql-container.ql-snow { border: 1px solid #e2e8f0; border-bottom-left-radius: 1rem; border-bottom-right-radius: 1rem; }
+    .ql-editor { min-height: 120px; }
+</style>
 <div class="space-y-8 pb-12">
 
     {{-- ── Premium Hero Header ─────────────────────────────────────────── --}}
@@ -25,11 +32,13 @@
             </div>
             
             <div class="flex items-center gap-3 shrink-0">
+                @if($userRole !== 'guest')
                 <a href="{{ route('projects.create') }}" class="group relative inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-indigo-600 rounded-2xl font-extrabold text-sm shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden">
                     <div class="absolute inset-0 w-full h-full bg-indigo-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <i class='bx bx-plus text-xl relative z-10'></i>
                     <span class="relative z-10">New Project</span>
                 </a>
+                @endif
             </div>
         </div>
     </div>
@@ -84,7 +93,7 @@
                             @endif
                         </div>
                         @if($pp->description)
-                        <p class="text-xs text-slate-400 mt-1 line-clamp-1">{{ $pp->description }}</p>
+                        <p class="text-xs text-slate-400 mt-1 line-clamp-1">{{ strip_tags($pp->description) }}</p>
                         @endif
                     </div>
                 </a>
@@ -95,12 +104,10 @@
                             <i class='bx bx-check text-sm'></i> Approve
                         </button>
                     </form>
-                    <form method="POST" action="{{ route('projects.reject', $pp) }}">
-                        @csrf
-                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-black shadow-sm transition-all hover:scale-105 cursor-pointer">
-                            <i class='bx bx-x text-sm'></i> Reject
-                        </button>
-                    </form>
+                    <button type="button" @click="$dispatch('open-reject-project-modal', { name: '{{ addslashes($pp->name) }}', action: '{{ route('projects.reject', $pp) }}' })"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-black shadow-sm transition-all hover:scale-105 cursor-pointer">
+                        <i class='bx bx-x text-sm'></i> Reject
+                    </button>
                 </div>
             </div>
             @empty
@@ -153,7 +160,7 @@
                     $statusColor = 'orange'; $statusIcon = 'bx-time-five'; $statusLabel = 'Pending';
                 }
             @endphp
-            <a href="{{ route('projects.show', $pp) }}"
+            <a href="{{ route('projects.show', $pp) }}" data-nav-link
                class="flex items-center justify-between gap-4 px-8 py-5 hover:bg-slate-50/70 transition-colors group">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 group-hover:bg-indigo-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-300">
@@ -213,8 +220,8 @@
 
                     <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                         @foreach($space->projects as $project)
-                            <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer h-[340px]"
-                                 onclick="window.location='{{ route('projects.show', $project) }}'">
+                            <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden h-[340px]">
+                                <a href="{{ route('projects.show', $project) }}" data-nav-link class="absolute inset-0 z-10"></a>
                                 
                                 {{-- Project Thumbnail Cover or Placeholder --}}
                                 @if($project->thumbnail)
@@ -227,8 +234,9 @@
                                     </div>
                                 @endif
                                 
-                                <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden">
-                                    <div class="absolute top-4 right-4" x-data="{ open: false }" @click.stop>
+                                <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden pointer-events-none">
+                                    @if($isOwner || $project->created_by === auth()->id())
+                                    <div class="absolute top-4 right-4 z-20 pointer-events-auto" x-data="{ open: false }">
                                         <button @click="open = !open" @click.away="open = false" type="button" 
                                                 class="w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer focus:outline-none" 
                                                 title="Project Actions">
@@ -244,7 +252,7 @@
                                              x-transition:leave-end="transform opacity-0 scale-95"
                                              class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
                                             <button type="button" 
-                                                    @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', action: '{{ route('projects.update', $project) }}' })"
+                                                    @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', due_date: '{{ $project->due_date ? $project->due_date->format('Y-m-d') : '' }}', due_time: '{{ $project->due_date ? $project->due_date->format('H:i') : '' }}', is_public: {{ $project->is_public ? 'true' : 'false' }}, action: '{{ route('projects.update', $project) }}' })"
                                                     class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
                                                 <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
                                             </button>
@@ -255,12 +263,13 @@
                                             </button>
                                         </div>
                                     </div>
+                                    @endif
                                     
                                     <div class="block mb-2 pr-8">
                                         <h4 class="font-black text-lg text-slate-800 group-hover:text-indigo-600 transition-colors">{{ $project->name }}</h4>
                                     </div>
                                     <p class="text-sm font-medium text-slate-500 line-clamp-2">
-                                        {{ $project->description ?: 'No description provided for this project.' }}
+                                        {{ strip_tags($project->description) ?: 'No description provided for this project.' }}
                                     </p>
                                     
                                     <div class="mt-auto flex items-center gap-2 flex-wrap pt-2">
@@ -335,8 +344,8 @@
 
                 <div class="p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50/30">
                     @foreach($standaloneProjects as $project)
-                        <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer h-[340px]"
-                             onclick="window.location='{{ route('projects.show', $project) }}'">
+                        <div class="group relative bg-white border border-slate-200 rounded-2xl flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden h-[340px]">
+                            <a href="{{ route('projects.show', $project) }}" data-nav-link class="absolute inset-0 z-10"></a>
                             
                             {{-- Project Thumbnail Cover or Placeholder --}}
                             @if($project->thumbnail)
@@ -349,8 +358,9 @@
                                 </div>
                             @endif
                             
-                            <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden">
-                                <div class="absolute top-4 right-4" x-data="{ open: false }" @click.stop>
+                            <div class="h-1/2 p-6 relative flex flex-col flex-1 overflow-hidden pointer-events-none">
+                                @if($isOwner || $project->created_by === auth()->id())
+                                <div class="absolute top-4 right-4 z-20 pointer-events-auto" x-data="{ open: false }">
                                     <button @click="open = !open" @click.away="open = false" type="button" 
                                             class="w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer focus:outline-none" 
                                             title="Project Actions">
@@ -366,7 +376,7 @@
                                          x-transition:leave-end="transform opacity-0 scale-95"
                                          class="absolute right-0 mt-1 w-36 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30">
                                         <button type="button" 
-                                                @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '', action: '{{ route('projects.update', $project) }}' })"
+                                                @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', due_date: '{{ $project->due_date ? $project->due_date->format('Y-m-d') : '' }}', due_time: '{{ $project->due_date ? $project->due_date->format('H:i') : '' }}', is_public: {{ $project->is_public ? 'true' : 'false' }}, action: '{{ route('projects.update', $project) }}' })"
                                                 class="w-full text-left px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer select-none">
                                             <i class='bx bx-edit text-sm text-slate-400'></i> Edit Project
                                         </button>
@@ -377,12 +387,13 @@
                                         </button>
                                     </div>
                                 </div>
+                                @endif
                                 
                                 <div class="block mb-2 pr-8">
                                     <h4 class="font-black text-lg text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{{ $project->name }}</h4>
                                 </div>
                                 <p class="text-sm font-medium text-slate-500 line-clamp-2">
-                                    {{ $project->description ?: 'No description provided for this project.' }}
+                                    {{ strip_tags($project->description) ?: 'No description provided for this project.' }}
                                 </p>
                                 <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between">
                                     <div class="flex items-center gap-1.5 text-xs font-bold text-slate-400">
@@ -405,9 +416,9 @@
 </div>
 
 <!-- Edit Project Modal -->
-<div x-data="{ open: false, id: '', name: '', description: '', space_id: '' }"
+<div x-data="{ open: false, id: '', name: '', description: '', space_id: '', due_date: '', due_time: '', is_public: true }"
      x-show="open"
-     x-on:open-edit-project-modal.window="open = true; id = $event.detail.id; name = $event.detail.name; description = $event.detail.description; space_id = $event.detail.space_id; $nextTick(() => { $refs.editProjectForm.action = $event.detail.action })"
+     x-on:open-edit-project-modal.window="open = true; id = $event.detail.id; name = $event.detail.name; description = $event.detail.description; space_id = $event.detail.space_id; due_date = $event.detail.due_date; due_time = $event.detail.due_time; is_public = $event.detail.is_public; $nextTick(() => { $refs.editProjectForm.action = $event.detail.action })"
      @keydown.escape.window="open = false"
      class="relative z-[100]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
     
@@ -434,15 +445,20 @@
                     @csrf
                     @method('PATCH')
 
+                    @if($isOwner)
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Space</label>
-                        <select name="space_id" x-model="space_id" required
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Space <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <select name="space_id" x-model="space_id"
                                 class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all cursor-pointer">
+                            <option value="">— No Space (Standalone Project) —</option>
                             @foreach($spaces as $space)
                                 <option value="{{ $space->id }}">{{ $space->name }}</option>
                             @endforeach
                         </select>
                     </div>
+                    @else
+                    <input type="hidden" name="space_id" x-model="space_id">
+                    @endif
 
                     <div>
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">Project Name</label>
@@ -451,11 +467,61 @@
                             placeholder="e.g. Website Redesign">
                     </div>
 
+                    {{-- Visibility Toggle --}}
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Project Visibility</label>
+                        <div class="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" name="is_public" value="1" class="sr-only peer" x-model="is_public">
+                                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800">Public Project</p>
+                                <p class="text-[11px] font-medium text-slate-500 mt-0.5 leading-snug">When enabled, anyone in the workspace can view this project. When disabled, only the workspace owner, project creator, and task assignees can access it.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5">Due Date & Time <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <div class="flex gap-2">
+                            <input name="due_date" type="date" x-model="due_date"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all shadow-sm">
+                            <input name="due_time" type="time" x-model="due_time"
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all shadow-sm">
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-sm font-bold text-slate-700 mb-1.5">Description <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <textarea name="description" rows="3" x-model="description"
-                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-sm outline-none transition-all resize-none"
-                            placeholder="Describe the goals of this project..."></textarea>
+                        <div x-data="{
+                                 init() {
+                                     const quill = new Quill(this.$refs.editor, {
+                                         theme: 'snow',
+                                         placeholder: 'Project description...',
+                                         modules: {
+                                             toolbar: [
+                                                 ['bold', 'italic', 'underline', 'strike'],
+                                                 [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                                                 ['link'],
+                                                 ['clean']
+                                             ]
+                                         }
+                                     });
+                                     
+                                     this.$watch('description', value => {
+                                         if(quill.root.innerHTML !== value) {
+                                            quill.root.innerHTML = value || '';
+                                         }
+                                     });
+                                     quill.on('text-change', () => {
+                                         description = quill.root.innerHTML;
+                                     });
+                                 }
+                             }" class="bg-white rounded-xl overflow-hidden relative z-10">
+                            <div x-ref="editor"></div>
+                        </div>
+                        <input type="hidden" name="description" :value="description">
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
@@ -517,3 +583,50 @@
     </div>
 </div>
 @endsection
+
+<!-- Reject Project Confirmation Modal -->
+<div x-data="{ open: false, name: '' }"
+     x-show="open"
+     x-on:open-reject-project-modal.window="open = true; name = $event.detail.name; $nextTick(() => { $refs.rejectProjectForm.action = $event.detail.action })"
+     @keydown.escape.window="open = false"
+     class="relative z-[110]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-8 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-8 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                
+                <form method="POST" x-ref="rejectProjectForm">
+                    @csrf
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <div class="sm:flex sm:items-start">
+                            <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                                <i class='bx bx-x text-xl text-red-600'></i>
+                            </div>
+                            <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                                <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Reject <span x-text="name"></span></h3>
+                                <div class="mt-4 w-full text-left">
+                                    <label class="block text-xs font-bold text-slate-700 mb-2">Reason for Rejection <span class="text-red-500">*</span></label>
+                                    <textarea name="rejection_reason" rows="3" required
+                                              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 font-medium text-sm outline-none transition-all resize-none placeholder-slate-400"
+                                              placeholder="Provide feedback on why this project is being rejected..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-4 flex justify-end items-center gap-3 border-t border-slate-100">
+                        <button type="button" @click="open = false" class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">Cancel</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap">Confirm Rejection</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

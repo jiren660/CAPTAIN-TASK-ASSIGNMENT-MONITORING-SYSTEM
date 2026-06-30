@@ -44,11 +44,13 @@
             </div>
             
             <div class="flex items-center gap-3 shrink-0">
+                @if($userRole !== 'guest')
                 <a href="{{ route('tasks.create') }}" class="group relative inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-indigo-600 rounded-2xl font-extrabold text-sm shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 overflow-hidden">
                     <div class="absolute inset-0 w-full h-full bg-indigo-50 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <i class='bx bx-plus text-xl relative z-10'></i>
                     <span class="relative z-10">New Task</span>
                 </a>
+                @endif
             </div>
         </div>
     </div>
@@ -229,16 +231,18 @@
 
                     {{-- Add Task Button --}}
                     <div class="flex items-center gap-2" @click.stop>
-                        @if($project)
-                            <a href="{{ route('tasks.create', ['project_id' => $project->getRouteKey()]) }}" data-nav-link
-                               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
-                                <i class='bx bx-plus text-sm'></i> Add Task to Project
-                            </a>
-                        @else
-                            <a href="{{ route('tasks.create') }}" data-nav-link
-                               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
-                                <i class='bx bx-plus text-sm'></i> Add Standalone Task
-                            </a>
+                        @if($userRole !== 'guest')
+                            @if($project)
+                                <a href="{{ route('tasks.create', ['project_id' => $project->getRouteKey()]) }}" data-nav-link
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
+                                    <i class='bx bx-plus text-sm'></i> Add Task to Project
+                                </a>
+                            @else
+                                <a href="{{ route('tasks.create') }}" data-nav-link
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-indigo-650 hover:text-indigo-750 border border-slate-200 rounded-xl font-extrabold text-xs transition-all shadow-sm select-none hover:-translate-y-0.5">
+                                    <i class='bx bx-plus text-sm'></i> Add Standalone Task
+                                </a>
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -333,7 +337,7 @@
                                          }
                                      }">
                                     <div class="h-full w-full p-[2px]">
-                                        <button type="button" @click="toggle($event)" 
+                                        <button type="button" @click="if('{{ $userRole }}' !== 'guest') toggle($event)" 
                                                 :class="getStatusColor(currentStatus)"
                                                 class="w-full h-full flex items-center justify-center text-[11px] font-black tracking-widest uppercase transition-opacity hover:opacity-90 active:opacity-100 focus:outline-none">
                                             <span x-text="currentStatus"></span>
@@ -387,7 +391,7 @@
                                          }
                                      }">
                                     <div class="h-full w-full p-[2px]">
-                                        <button type="button" @click="toggle($event)" 
+                                        <button type="button" @click="if('{{ $userRole }}' !== 'guest') toggle($event)" 
                                                 :class="getPriorityColor(currentPriority)"
                                                 class="w-full h-full flex items-center justify-center text-[11px] font-black tracking-widest uppercase transition-opacity hover:opacity-90 active:opacity-100 focus:outline-none">
                                             <span x-text="currentPriority === 'none' ? 'None' : currentPriority"></span>
@@ -415,7 +419,7 @@
                                      x-data="{ editing: false, date: '{{ $task->due_date ? $task->due_date->format('Y-m-d') : '' }}', displayDate: '{{ $task->due_date ? $task->due_date->format('M d, Y') : 'No Date' }}' }">
                                     
                                     <template x-if="!editing">
-                                        <button @click="editing = true; $nextTick(() => { $refs.dateInput.showPicker(); })" 
+                                        <button @click="if('{{ $userRole }}' !== 'guest') { editing = true; $nextTick(() => { $refs.dateInput.showPicker(); }) }"
                                                 :class="isOverdue('{{ $task->due_date ? $task->due_date->toISOString() : '' }}', '{{ $task->status }}') ? 'text-red-655 bg-red-50 hover:bg-red-100 border border-red-200' : 'text-slate-655 bg-slate-100 hover:bg-slate-200 border border-slate-200'"
                                                 class="px-3 py-1 rounded-full text-xs font-bold select-none flex items-center gap-1.5 transition-colors border shadow-sm">
                                             <i class='bx bx-calendar text-sm'></i>
@@ -563,9 +567,10 @@
                 @endphp
                 <div class="flex-1 min-w-[290px] max-w-[360px] bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col min-h-[600px] transition-all duration-200 {{ $colColors['border'] }}"
                      x-data="{ isOver: false }"
-                     x-on:dragover.prevent="isOver = true"
+                     x-on:dragover.prevent="if('{{ $userRole }}' !== 'guest') isOver = true"
                      x-on:dragleave="isOver = false"
                      x-on:drop="
+                         if('{{ $userRole }}' === 'guest') return;
                          isOver = false;
                          const taskId = $event.dataTransfer.getData('text/plain');
                          if (taskId) {
@@ -589,8 +594,8 @@
                      <div class="space-y-3 flex-1 overflow-y-auto no-scrollbar pb-12">
                          @forelse($colTasks as $task)
                              <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing transition-all duration-200 group relative"
-                                  draggable="true"
-                                  x-on:dragstart="$event.dataTransfer.setData('text/plain', '{{ $task->getRouteKey() }}')">
+                                  draggable="{{ $userRole !== 'guest' ? 'true' : 'false' }}"
+                                  x-on:dragstart="if('{{ $userRole }}' !== 'guest') $event.dataTransfer.setData('text/plain', '{{ $task->getRouteKey() }}')">
                                   
                                   <!-- Card Header: Project & Priority -->
                                   <div class="flex items-center justify-between gap-2 mb-2.5 select-none">
