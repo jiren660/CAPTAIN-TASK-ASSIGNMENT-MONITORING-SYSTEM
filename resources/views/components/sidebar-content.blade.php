@@ -12,7 +12,7 @@
 </div>
 
 <div class="flex-1 flex flex-col overflow-y-auto px-4 py-6">
-    <div class="mb-6 px-2 relative">
+    <div class="mb-6 px-2 relative" x-data="{ open: false }">
         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Workspace</p>
         @if($activeWorkspace)
             <div x-data="{ wsDropdownOpen: false }" class="relative">

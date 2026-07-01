@@ -105,9 +105,10 @@
                              x-transition:leave="transition ease-in duration-75"
                              x-transition:leave-start="transform opacity-100 scale-100"
                              x-transition:leave-end="transform opacity-0 scale-95"
-                             class="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-[80vh]">
+                             class="absolute right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-[80vh]"
+                             style="width: 500px; max-width: calc(100vw - 2rem);">
                             
-                            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                                 <h3 class="font-extrabold text-lg text-slate-800 tracking-tight">Notifications</h3>
                                 @if(auth()->user()->unreadNotifications->count() > 0)
                                     <form method="POST" action="{{ route('notifications.markAllRead') }}">
@@ -119,12 +120,12 @@
 
                             <div class="overflow-y-auto flex-1 max-h-[60vh] divide-y divide-slate-100">
                                 @forelse(auth()->user()->notifications as $notification)
-                                    <a href="{{ route('notifications.read', $notification->id) }}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors {{ $notification->read_at ? '' : 'bg-indigo-50/30' }}">
-                                        <div class="h-12 w-12 rounded-full bg-indigo-100 shrink-0 overflow-hidden flex items-center justify-center border border-indigo-200">
+                                    <a href="{{ route('notifications.read', $notification->id) }}" class="flex items-start gap-4 px-5 py-3.5 hover:bg-slate-50 transition-colors {{ $notification->read_at ? '' : 'bg-indigo-50/30' }}">
+                                        <div class="h-10 w-10 rounded-full bg-indigo-100 shrink-0 overflow-hidden flex items-center justify-center border border-indigo-200">
                                             @if(!empty($notification->data['creator_pic']))
                                                 <img src="{{ Storage::url($notification->data['creator_pic']) }}" class="h-full w-full object-cover">
                                             @else
-                                                <span class="text-indigo-600 font-black text-lg">
+                                                <span class="text-indigo-600 font-black text-base">
                                                     {{ strtoupper(substr($notification->data['creator_name'] ?? 'U', 0, 1)) }}
                                                 </span>
                                             @endif
@@ -161,7 +162,7 @@
                                         @endif
                                     </a>
                                 @empty
-                                    <div class="px-4 py-8 text-center flex flex-col items-center">
+                                    <div class="px-5 py-8 text-center flex flex-col items-center">
                                         <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-300 mb-3 text-2xl">
                                             <i class='bx bx-bell-off'></i>
                                         </div>
