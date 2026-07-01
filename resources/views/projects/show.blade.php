@@ -73,42 +73,70 @@
                 </div>
             </div>
             
-            <div class="flex items-center gap-3 shrink-0">
+            <div class="flex flex-col gap-2 shrink-0 sm:w-48">
+                <div class="flex items-center justify-end gap-2 mb-1">
+                    @if($project->approval_status !== 'approved')
+                    <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border
+                        {{ $project->approval_status === 'pending' ? 'bg-amber-400/20 border-amber-300 text-amber-100' : 'bg-red-400/20 border-red-300 text-red-200' }}">
+                        <i class='bx {{ $project->approval_status === "pending" ? "bx-time-five" : "bx-x-circle" }}'></i>
+                        {{ ucfirst($project->approval_status) }}
+                    </span>
+                    @endif
+
+                    @if($isOwner || $isCreator)
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" @click.away="open = false" type="button" class="w-8 h-8 rounded-full flex items-center justify-center bg-white/10 hover:bg-white/25 text-white border border-white/20 transition-colors backdrop-blur-sm cursor-pointer">
+                            <i class='bx bx-dots-vertical-rounded text-lg'></i>
+                        </button>
+                        
+                        <div x-show="open" x-cloak
+                             x-transition:enter="transition ease-out duration-100"
+                             x-transition:enter-start="transform opacity-0 scale-95"
+                             x-transition:enter-end="transform opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-75"
+                             x-transition:leave-start="transform opacity-100 scale-100"
+                             x-transition:leave-end="transform opacity-0 scale-95"
+                             class="absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-50">
+                             
+                            @if($isOwner)
+                            <button type="button"
+                                    @click="open = false; $dispatch('open-transfer-ownership', { projectId: '{{ $project->id }}' })"
+                                    class="w-full text-left px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer">
+                                <i class='bx bx-transfer text-slate-400'></i> Transfer Creator
+                            </button>
+                            @endif
+                            @if($isCreator || $isOwner)
+                            <button type="button"
+                                    @click="open = false; $dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', due_date: '{{ $project->due_date ? $project->due_date->format('Y-m-d') : '' }}', due_time: '{{ $project->due_date ? $project->due_date->format('H:i') : '' }}', is_public: {{ $project->is_public ? 'true' : 'false' }}, action: '{{ route('projects.update', $project) }}' })"
+                                    class="w-full text-left px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer">
+                                <i class='bx bx-edit text-slate-400'></i> Edit Project
+                            </button>
+                            <button type="button"
+                                    @click="open = false; $dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
+                                    class="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100 mt-1 pt-1">
+                                <i class='bx bx-trash text-red-400'></i> Delete Project
+                            </button>
+                            @endif
+                        </div>
+                    </div>
+                    @endif
+                </div>
+
                 @if($project->approval_status !== 'approved')
-                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest border
-                    {{ $project->approval_status === 'pending' ? 'bg-amber-400/20 border-amber-300 text-amber-100' : 'bg-red-400/20 border-red-300 text-red-200' }}">
-                    <i class='bx {{ $project->approval_status === "pending" ? "bx-time-five" : "bx-x-circle" }}'></i>
-                    {{ ucfirst($project->approval_status) }}
-                </span>
                 @if($isOwner && $project->approval_status === 'pending')
-                    <form method="POST" action="{{ route('projects.approve', $project) }}" class="inline">
+                    <form method="POST" action="{{ route('projects.approve', $project) }}" class="w-full">
                         @csrf
-                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
+                        <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
                             <i class='bx bx-check-circle text-base'></i> Approve
                         </button>
                     </form>
                     <button type="button" @click="$dispatch('open-reject-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.reject', $project) }}' })"
-                            class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-red-500 hover:text-white text-red-100 border border-red-300/30 rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
+                            class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-red-500 hover:text-white text-red-100 border border-red-300/30 rounded-xl font-bold text-sm transition-colors shadow-sm cursor-pointer">
                         <i class='bx bx-x-circle text-base'></i> Reject
                     </button>
                 @endif
                 @endif
-                @if($isOwner)
-                <button type="button"
-                        x-data
-                        @click="$dispatch('open-transfer-ownership', { projectId: '{{ $project->id }}' })"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-sm transition-colors backdrop-blur-sm cursor-pointer">
-                    <i class='bx bx-transfer text-base'></i> Transfer Creator
-                </button>
-                @endif
-                @if($isCreator || $isOwner)
-                <button type="button"
-                        x-data
-                        @click="$dispatch('open-edit-project-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', description: '{{ addslashes($project->description ?? '') }}', space_id: '{{ $project->space_id }}', due_date: '{{ $project->due_date ? $project->due_date->format('Y-m-d') : '' }}', due_time: '{{ $project->due_date ? $project->due_date->format('H:i') : '' }}', is_public: {{ $project->is_public ? 'true' : 'false' }}, action: '{{ route('projects.update', $project) }}' })"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/20 rounded-xl font-bold text-sm transition-colors backdrop-blur-sm cursor-pointer">
-                    <i class='bx bx-edit text-base'></i> Edit Project
-                </button>
-                @endif
+            </div>
             </div>
         </div>
     </div>
@@ -324,7 +352,7 @@
             
             @if($isCreator && in_array($project->approval_status, ['pending', 'rejected']))
             {{-- Pending or Rejected: Delete/Cancel Card --}}
-            <div x-data="{ confirmDel: false }" class="bg-white rounded-3xl border-2 {{ $project->approval_status === 'pending' ? 'border-amber-200' : 'border-red-200' }} p-6 shadow-sm">
+            <div class="bg-white rounded-3xl border-2 {{ $project->approval_status === 'pending' ? 'border-amber-200' : 'border-red-200' }} p-6 shadow-sm">
                 @if($project->approval_status === 'pending')
                     <div class="flex items-center gap-2 mb-3">
                         <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-500 flex items-center justify-center border border-amber-100">
@@ -333,7 +361,7 @@
                         <h3 class="font-extrabold text-sm text-amber-700">Awaiting Approval</h3>
                     </div>
                     <p class="text-xs text-slate-500 font-medium mb-4">This project is currently awaiting owner approval. You can cancel and delete this request.</p>
-                    <button type="button" @click="confirmDel = true"
+                    <button type="button" x-data @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
                             class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer">
                         <i class='bx bx-trash'></i> Cancel & Delete
                     </button>
@@ -361,52 +389,12 @@
                                 <i class='bx bx-refresh'></i> Resubmit for Approval
                             </button>
                         </form>
-                        <button type="button" @click="confirmDel = true"
+                        <button type="button" x-data @click="$dispatch('open-delete-project-modal', { name: '{{ addslashes($project->name) }}', action: '{{ route('projects.destroy', $project) }}' })"
                                 class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer border border-red-200">
                             <i class='bx bx-trash'></i> Delete Project
                         </button>
                     </div>
                 @endif
-
-                {{-- Delete confirmation modal --}}
-                <template x-teleport="body">
-                    <div x-show="confirmDel" class="relative z-[160]" role="dialog" aria-modal="true" x-cloak>
-                        <div x-show="confirmDel"
-                             x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                             x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                             class="fixed inset-0 bg-slate-900/50"></div>
-                        <div class="fixed inset-0 z-[160] flex items-center justify-center p-4">
-                            <div x-show="confirmDel" @click.away="confirmDel = false"
-                                 x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
-                                 x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
-                                 class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
-                                <div class="p-6">
-                                    <div class="flex items-start gap-4">
-                                        <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
-                                            <i class='bx bx-trash text-xl text-red-600'></i>
-                                        </div>
-                                        <div>
-                                            <h3 class="font-extrabold text-slate-800">
-                                                {{ $project->approval_status === 'pending' ? 'Cancel & delete request?' : 'Delete this project?' }}
-                                            </h3>
-                                            <p class="text-sm text-slate-500 mt-1">This action is permanent and cannot be undone.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="px-6 pb-5 flex justify-end gap-3">
-                                    <button type="button" @click="confirmDel = false"
-                                            class="px-4 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors text-sm cursor-pointer">Cancel</button>
-                                    <form method="POST" action="{{ route('projects.destroy', $project) }}" class="inline">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="px-4 py-2 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 transition-colors text-sm cursor-pointer">
-                                            Delete
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </template>
             </div>
             @endif
 
@@ -731,7 +719,7 @@
                     </button>
                 </div>
                 
-                <form method="POST" x-ref="editProjectForm" class="p-6 space-y-5">
+                <form method="POST" x-ref="editProjectForm" class="p-6 space-y-5 overflow-y-auto max-h-[80vh]">
                     @csrf
                     @method('PATCH')
 
@@ -1148,6 +1136,53 @@
     </div>
 </div>
 @endif
+
+<!-- Delete Project Confirmation Modal -->
+<div x-data="{ open: false, name: '', confirmText: '' }"
+     x-show="open"
+     x-on:open-delete-project-modal.window="open = true; name = $event.detail.name; confirmText = ''; $nextTick(() => { $refs.deleteProjectForm.action = $event.detail.action })"
+     @keydown.escape.window="open = false"
+     class="relative z-[110]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
+    
+    <div x-show="open" x-cloak
+         x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+         x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-slate-900/50 transition-opacity"></div>
+
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div x-show="open" x-cloak @click.away="open = false"
+                 x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                 x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                 class="relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md">
+                
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <i class='bx bx-trash text-xl text-red-600'></i>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete Project</h3>
+                            <div class="mt-2">
+                                <p class="text-sm font-medium text-slate-500 mb-4">This action cannot be undone. All tasks associated with this project will be deleted permanently.</p>
+                                <label class="block text-xs font-bold text-slate-700 mb-2">Please type <span class="text-slate-900 font-black select-none bg-slate-100 px-1 py-0.5 rounded" x-text="name"></span> to confirm.</label>
+                                <input type="text" x-model="confirmText" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 font-medium text-sm outline-none transition-all">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-6 py-4 flex justify-end items-center gap-3 border-t border-slate-100">
+                    <button type="button" @click="open = false" class="px-5 py-2.5 rounded-xl font-bold text-slate-700 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap">Cancel</button>
+                    <form method="POST" x-ref="deleteProjectForm" class="inline-block">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" :disabled="confirmText !== name" :class="{'opacity-50 cursor-not-allowed': confirmText !== name}" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-all cursor-pointer whitespace-nowrap">Delete Project</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 @endsection
 

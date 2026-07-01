@@ -40,7 +40,7 @@
     {{-- ── Spaces Grid ────────────────────────────────────────── --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($spaces as $space)
-            <div class="group relative bg-white border border-slate-200 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between">
+            <div class="group relative bg-white border border-slate-200 hover:border-indigo-400 rounded-2xl p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col justify-between">
                 {{-- Background Glow --}}
                 <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-50 rounded-full opacity-0 group-hover:opacity-100 group-hover:scale-150 transition-all duration-500"></div>
                 
@@ -61,7 +61,12 @@
                             </template>
 
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap justify-end">
+                            @if(in_array($space->id, $userSpaceIds))
+                            <span class="px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-emerald-100 shadow-sm select-none flex items-center gap-1">
+                                <i class='bx bx-check-shield text-sm'></i> Your Space
+                            </span>
+                            @endif
                             <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold shadow-sm select-none">
                                 {{ $space->members_count }} Members
                             </span>

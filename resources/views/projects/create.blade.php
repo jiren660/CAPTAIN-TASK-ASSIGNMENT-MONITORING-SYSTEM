@@ -221,25 +221,41 @@
                 </div>
             </div>
 
-            {{-- Assign Space (Optional) --}}
+            {{-- Assign Space --}}
             <div>
-                <label class="block text-sm font-black text-slate-700 mb-2" for="space_id">Assign to Space <span class="text-slate-400 font-medium ml-1">(Optional)</span></label>
+                <label class="block text-sm font-black text-slate-700 mb-2" for="space_id">
+                    Assign to Space 
+                    @if($workspace->getUserRole(auth()->user()) === 'owner')
+                        <span class="text-slate-400 font-medium ml-1">(Optional)</span>
+                    @else
+                        <span class="text-red-500">*</span>
+                    @endif
+                </label>
                 <div class="relative">
                     <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
                         <i class='bx bx-layer'></i>
                     </div>
-                    <select id="space_id" name="space_id"
+                    <select id="space_id" name="space_id" {{ $workspace->getUserRole(auth()->user()) !== 'owner' ? 'required' : '' }}
                             class="w-full pl-11 pr-10 py-3 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 bg-white appearance-none cursor-pointer transition-all shadow-sm">
-                        <option value="">— No Space (Standalone Project) —</option>
+                        @if($workspace->getUserRole(auth()->user()) === 'owner')
+                            <option value="">— No Space (Standalone Project) —</option>
+                        @elseif($spaces->isEmpty())
+                            <option value="">— No spaces available —</option>
+                        @endif
+                        
                         @foreach($spaces as $space)
-                            <option value="{{ $space->id }}" {{ old('space_id') == $space->id ? 'selected' : '' }}>{{ $space->name }}</option>
+                            <option value="{{ $space->id }}" {{ (old('space_id') == $space->id || (isset($spaces) && $spaces->count() == 1)) ? 'selected' : '' }}>{{ $space->name }}</option>
                         @endforeach
                     </select>
                     <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
                         <i class='bx bx-chevron-down text-lg'></i>
                     </div>
                 </div>
-                <p class="text-[11px] font-bold text-slate-400 mt-2">Leave blank to create a standalone project not tied to any space.</p>
+                @if($workspace->getUserRole(auth()->user()) === 'owner')
+                    <p class="text-[11px] font-bold text-slate-400 mt-2">Leave blank to create a standalone project not tied to any space.</p>
+                @else
+                    <p class="text-[11px] font-bold text-slate-400 mt-2">Your project must be assigned to one of your spaces.</p>
+                @endif
             </div>
 
             {{-- Visibility Toggle --}}

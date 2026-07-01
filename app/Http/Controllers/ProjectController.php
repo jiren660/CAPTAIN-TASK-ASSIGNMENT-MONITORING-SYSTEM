@@ -81,12 +81,18 @@ class ProjectController extends Controller
     {
         $workspace = $this->getActiveWorkspace();
         $user = Auth::user();
+        $userRole = $workspace->getUserRole($user);
         
-        if ($workspace->getUserRole($user) === 'guest') {
+        if ($userRole === 'guest') {
             return redirect()->route('projects.index')->with('error', 'Guests cannot create projects.');
         }
 
-        $spaces = Space::where('workspace_id', $workspace->id)->get();
+        if ($userRole === 'owner') {
+            $spaces = Space::where('workspace_id', $workspace->id)->get();
+        } else {
+            $spaces = $user->spaces()->where('workspace_id', $workspace->id)->get();
+        }
+
         return view('projects.create', compact('spaces', 'workspace'));
     }
 
@@ -106,8 +112,17 @@ class ProjectController extends Controller
             ]);
         }
 
+        $spaceValidation = 'nullable|exists:spaces,id';
+        if ($userRole !== 'owner') {
+            $allowedSpaces = $user->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id')->toArray();
+            if (empty($allowedSpaces)) {
+                return redirect()->back()->with('error', 'You must belong to at least one space to create a project.');
+            }
+            $spaceValidation = 'required|in:' . implode(',', $allowedSpaces);
+        }
+
         $request->validate([
-            'space_id'    => 'nullable|exists:spaces,id',
+            'space_id'    => $spaceValidation,
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date'    => 'nullable|date|after_or_equal:today',
@@ -226,8 +241,17 @@ class ProjectController extends Controller
             ]);
         }
 
+        $spaceValidation = 'nullable|exists:spaces,id';
+        if (!$isOwner) {
+            $allowedSpaces = $user->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id')->toArray();
+            if (empty($allowedSpaces)) {
+                return redirect()->back()->with('error', 'You must belong to at least one space to edit this project.');
+            }
+            $spaceValidation = 'required|in:' . implode(',', $allowedSpaces);
+        }
+
         $request->validate([
-            'space_id'    => 'nullable|exists:spaces,id',
+            'space_id'    => $spaceValidation,
             'name'        => 'required|string|max:255',
             'description' => 'nullable|string',
             'due_date'    => 'nullable|date',

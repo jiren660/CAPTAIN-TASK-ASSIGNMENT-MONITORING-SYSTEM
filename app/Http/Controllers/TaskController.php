@@ -397,7 +397,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldStatus . ' to ' . $validated['status'],
             ]);
-            $this->notifyTaskSubscribers($task, 'updated the status to ' . $validated['status'] . ' for task');
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $validated['status'] . ' for task', 'status');
         }
 
         $task->assignees()->sync($validated['assignees'] ?? []);
@@ -429,7 +429,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldStatus . ' to ' . $newStatus,
             ]);
-            $this->notifyTaskSubscribers($task, 'updated the status to ' . $newStatus . ' for task');
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $newStatus . ' for task', 'status');
         }
 
         if ($request->expectsJson()) {
@@ -473,7 +473,7 @@ class TaskController extends Controller
                 'action' => 'Status Changed',
                 'description' => 'Changed status from ' . $oldValue . ' to ' . $value,
             ]);
-            $this->notifyTaskSubscribers($task, 'updated the status to ' . $value . ' for task');
+            $this->notifyTaskSubscribers($task, 'updated the status to ' . $value . ' for task', 'status');
         }
 
         if ($request->expectsJson()) {
@@ -681,41 +681,53 @@ class TaskController extends Controller
     /**
      * Notify task subscribers (assignees and space admins/owner).
      */
-    private function notifyTaskSubscribers(Task $task, string $actionMessage)
+    private function notifyTaskSubscribers(Task $task, string $actionMessage, string $type = 'general')
     {
         $user = Auth::user();
         if (!$user) return;
 
-        $workspaceId = session('active_workspace_id');
-        if (!$workspaceId) return;
-
-        $workspace = Workspace::find($workspaceId);
-        if (!$workspace) return;
-
-        $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first();
-        
         $recipients = collect();
-        if ($owner && $owner->id !== $user->id) {
-            $recipients->push($owner);
-        }
-        
-        foreach ($task->assignees as $assignee) {
-            if ($assignee->id !== $user->id) {
-                $recipients->push($assignee);
+
+        if ($type === 'status') {
+            // Only notify project creator and assignees if they have notify_task_status enabled
+            if ($task->project && $task->project->creator) {
+                if ($task->project->creator->id !== $user->id && $task->project->creator->notify_task_status) {
+                    $recipients->push($task->project->creator);
+                }
             }
-        }
-        
-        if ($task->project && $task->project->space) {
-            $spaceAdmins = $task->project->space->members()->wherePivot('role', 'space_admin')->get();
-            foreach ($spaceAdmins as $admin) {
-                if ($admin->id !== $user->id) {
-                    $recipients->push($admin);
+            foreach ($task->assignees as $assignee) {
+                if ($assignee->id !== $user->id && $assignee->notify_task_status) {
+                    $recipients->push($assignee);
+                }
+            }
+        } else {
+            $workspaceId = session('active_workspace_id');
+            if ($workspaceId) {
+                $workspace = Workspace::find($workspaceId);
+                if ($workspace) {
+                    $owner = $workspace->users()->wherePivot('workspace_role', 'owner')->first();
+                    if ($owner && $owner->id !== $user->id) {
+                        $recipients->push($owner);
+                    }
+                    foreach ($task->assignees as $assignee) {
+                        if ($assignee->id !== $user->id) {
+                            $recipients->push($assignee);
+                        }
+                    }
+                    if ($task->project && $task->project->space) {
+                        $spaceAdmins = $task->project->space->members()->wherePivot('role', 'space_admin')->get();
+                        foreach ($spaceAdmins as $admin) {
+                            if ($admin->id !== $user->id) {
+                                $recipients->push($admin);
+                            }
+                        }
+                    }
                 }
             }
         }
-        
+
         $recipients = $recipients->unique('id');
-        
+
         foreach ($recipients as $recipient) {
             $recipient->notify(new \App\Notifications\TaskUpdatedNotification($task, $user, $actionMessage));
         }

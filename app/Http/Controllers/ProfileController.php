@@ -101,4 +101,24 @@ class ProfileController extends Controller
             'user' => $request->user(),
         ]);
     }
+    /**
+     * Update the user's preferences.
+     */
+    public function updatePreferences(Request $request)
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'theme'      => ['required', 'in:light,dark,system'],
+            'week_start' => ['required', 'in:sunday,monday'],
+        ]);
+
+        $validated['notify_assignment'] = $request->has('notify_assignment');
+        $validated['notify_task_status'] = $request->has('notify_task_status');
+        $validated['notify_projects'] = $request->has('notify_projects');
+
+        $user->update($validated);
+
+        return redirect()->route('profile.preferences')->with('success', 'Preferences saved successfully.');
+    }
 }

@@ -852,7 +852,7 @@
                     <div>
                         <dt class="text-[11px] font-black text-slate-400 uppercase tracking-widest">Due Date</dt>
                         <dd class="text-sm font-bold mt-1 {{ $task->isOverdue() ? 'text-red-600' : 'text-slate-700' }}">
-                            {{ $task->due_date?->format('M d, Y') ?? '—' }}
+                            {{ $task->due_date?->format('M d, Y h:i A') ?? '—' }}
                         </dd>
                     </div>
                     <div>

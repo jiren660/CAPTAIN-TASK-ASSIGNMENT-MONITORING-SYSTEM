@@ -22,8 +22,9 @@ class SpaceController extends Controller
     {
         $workspace = $this->getActiveWorkspace();
         $spaces = $workspace->spaces()->withCount('members')->with('projects')->get();
+        $userSpaceIds = auth()->user()->spaces()->where('workspace_id', $workspace->id)->pluck('spaces.id')->toArray();
 
-        return view('spaces.index', compact('workspace', 'spaces'));
+        return view('spaces.index', compact('workspace', 'spaces', 'userSpaceIds'));
     }
 
     public function store(Request $request)
@@ -255,8 +256,11 @@ class SpaceController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        if ($workspace->pivot->workspace_role !== 'owner') {
-            return response()->json(['success' => false, 'message' => 'Only workspace owners can upload space profiles.'], 403);
+        $isOwner = $workspace->pivot->workspace_role === 'owner';
+        $isSpaceAdmin = $space->admins()->where('users.id', auth()->id())->exists();
+
+        if (!$isOwner && !$isSpaceAdmin) {
+            return response()->json(['success' => false, 'message' => 'Only workspace owners or space admins can upload space profiles.'], 403);
         }
 
         $request->validate([

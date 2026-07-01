@@ -32,7 +32,30 @@ class ProjectCreatedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        $channels = ['database'];
+        
+        if ($notifiable->notify_projects) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Get the mail representation of the notification.
+     */
+    public function toMail(object $notifiable): MailMessage
+    {
+        $url = route('projects.show', $this->project);
+        
+        return (new MailMessage)
+            ->subject('New Project Approval Request: ' . $this->project->name)
+            ->view('emails.projects.created', [
+                'notifiable' => $notifiable,
+                'project'    => $this->project,
+                'creator'    => $this->creator,
+                'url'        => $url,
+            ]);
     }
 
     /**

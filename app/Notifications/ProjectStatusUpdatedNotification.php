@@ -38,7 +38,33 @@ class ProjectStatusUpdatedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        $channels = ['database'];
+        
+        if ($notifiable->notify_projects) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Get the mail representation of the notification.
+     */
+    public function toMail(object $notifiable): MailMessage
+    {
+        $statusVerb = $this->status === 'approved' ? 'approved' : 'rejected';
+        $url = route('projects.show', $this->project);
+        
+        return (new MailMessage)
+            ->subject('Project Request ' . ucfirst($statusVerb) . ': ' . $this->project->name)
+            ->view('emails.projects.status_updated', [
+                'notifiable' => $notifiable,
+                'project'    => $this->project,
+                'owner'      => $this->owner,
+                'status'     => $this->status,
+                'statusVerb' => $statusVerb,
+                'url'        => $url,
+            ]);
     }
 
     /**

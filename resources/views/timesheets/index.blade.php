@@ -74,11 +74,11 @@
                                          ]"
                                          @click="if(day.tasks.length > 0) { selectedDate = day.dateString; selectedDayTasks = day.tasks; }">
                                         
-                                        <span x-text="day.dayNumber"></span>
+                                        <span x-text="day.dayNumber" class="mb-0.5"></span>
                                         
                                         {{-- Task Dot indicator --}}
                                         <template x-if="day.tasks.length > 0">
-                                            <span class="absolute bottom-1 w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+                                            <span class="absolute bottom-0.5 w-1 h-1 rounded-full bg-indigo-600"></span>
                                         </template>
                                     </div>
                                 </template>
@@ -186,6 +186,7 @@
             year: new Date().getFullYear(),
             monthNames: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
             daysOfWeek: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+            weekStart: (window.userWeekStart === 'monday') ? 1 : 0,
             monthsData: [],
             selectedDate: null,
             selectedDayTasks: [],
@@ -205,6 +206,12 @@
             ],
 
             init() {
+                // Set correct day header order based on weekStart
+                if (this.weekStart === 1) {
+                    this.daysOfWeek = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+                } else {
+                    this.daysOfWeek = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+                }
                 this.generateYearGrid();
             },
 
@@ -238,7 +245,12 @@
             generateMonthGrid(year, month) {
                 const tempGrid = [];
                 const firstDayOfMonth = new Date(year, month, 1);
-                const startDayOfWeek = firstDayOfMonth.getDay();
+                // Adjust first day offset based on weekStart (0=Sun, 1=Mon)
+                let startDayOfWeek = firstDayOfMonth.getDay(); // 0=Sun..6=Sat
+                if (this.weekStart === 1) {
+                    // Convert: Mon=0, Tue=1, ... Sun=6
+                    startDayOfWeek = (startDayOfWeek + 6) % 7;
+                }
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
                 const daysInPrevMonth = new Date(year, month, 0).getDate();
 

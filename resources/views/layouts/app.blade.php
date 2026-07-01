@@ -10,15 +10,38 @@
     if ($activeWorkspace && !$activeWorkspaceId) {
         session(['active_workspace_id' => $activeWorkspace->id]);
     }
+
+    // Determine html class for theme
+    $userTheme   = $user->theme ?? 'light';
+    $htmlClass   = 'h-full bg-slate-50';
+    if ($userTheme === 'dark') {
+        $htmlClass .= ' dark';
+    } elseif ($userTheme === 'system') {
+        $htmlClass .= ' system-theme';
+    }
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-slate-50">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{ $htmlClass }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') | Captain</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        // Expose user preferences to JS
+        window.userWeekStart = '{{ $user->week_start ?? 'sunday' }}';
+
+        // Apply system theme preference
+        @if($userTheme === 'system')
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+            document.documentElement.classList.toggle('dark', e.matches);
+        });
+        @endif
+    </script>
     <script>
         // Global color helpers for status/priority
         window.getStatusColor = function(status) {

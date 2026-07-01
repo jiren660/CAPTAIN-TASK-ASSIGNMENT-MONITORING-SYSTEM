@@ -441,7 +441,7 @@
                     </button>
                 </div>
                 
-                <form method="POST" x-ref="editProjectForm" class="p-6 space-y-5">
+                <form method="POST" x-ref="editProjectForm" class="p-6 space-y-5 overflow-y-auto max-h-[80vh]">
                     @csrf
                     @method('PATCH')
 
@@ -539,9 +539,9 @@
 </div>
 
 <!-- Delete Project Confirmation Modal -->
-<div x-data="{ open: false, name: '' }"
+<div x-data="{ open: false, name: '', confirmText: '' }"
      x-show="open"
-     x-on:open-delete-project-modal.window="open = true; name = $event.detail.name; $nextTick(() => { $refs.deleteProjectForm.action = $event.detail.action })"
+     x-on:open-delete-project-modal.window="open = true; name = $event.detail.name; confirmText = ''; $nextTick(() => { $refs.deleteProjectForm.action = $event.detail.action })"
      @keydown.escape.window="open = false"
      class="relative z-[110]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
     
@@ -562,10 +562,12 @@
                         <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
                             <i class='bx bx-trash text-xl text-red-600'></i>
                         </div>
-                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete <span x-text="name"></span> permanently?</h3>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left w-full">
+                            <h3 class="text-lg font-extrabold leading-6 text-slate-800" id="modal-title">Delete Project</h3>
                             <div class="mt-2">
-                                <p class="text-sm font-medium text-slate-500">This action cannot be undone. All tasks associated with this project will be deleted permanently.</p>
+                                <p class="text-sm font-medium text-slate-500 mb-4">This action cannot be undone. All tasks associated with this project will be deleted permanently.</p>
+                                <label class="block text-xs font-bold text-slate-700 mb-2">Please type <span class="text-slate-900 font-black select-none bg-slate-100 px-1 py-0.5 rounded" x-text="name"></span> to confirm.</label>
+                                <input type="text" x-model="confirmText" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 font-medium text-sm outline-none transition-all">
                             </div>
                         </div>
                     </div>
@@ -575,7 +577,7 @@
                     <form method="POST" x-ref="deleteProjectForm" class="inline-block">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap">Delete Project</button>
+                        <button type="submit" :disabled="confirmText !== name" :class="{'opacity-50 cursor-not-allowed': confirmText !== name}" class="px-5 py-2.5 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-all cursor-pointer whitespace-nowrap">Delete Project</button>
                     </form>
                 </div>
             </div>

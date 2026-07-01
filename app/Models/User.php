@@ -15,7 +15,8 @@ class User extends Authenticatable
     protected $fillable = [
         'first_name', 'last_name', 'email', 'profile_picture', 'password',
         'status', 'verification_token', 'email_verified_at', 'is_system_admin',
-        'profile_updated_at'
+        'profile_updated_at', 'theme', 'week_start',
+        'notify_assignment', 'notify_task_status', 'notify_projects',
     ];
 
     protected $hidden = [

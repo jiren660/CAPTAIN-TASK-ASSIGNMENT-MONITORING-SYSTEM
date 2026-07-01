@@ -31,7 +31,7 @@
                         </div>
                     </template>
 
-                    @if($isOwner)
+                    @if($isOwner || $isSpaceAdmin)
                     <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
                          @click="$dispatch('open-space-logo-modal', { id: '{{ $space->id }}', name: '{{ addslashes($space->name) }}', action: '{{ route('spaces.logo', $space) }}' })">
                         <i class='bx bx-camera text-white text-lg'></i>
@@ -274,7 +274,7 @@
     </div>
     @endif
 
-@if($isOwner)
+@if($isOwner || $isSpaceAdmin)
 <!-- Cropper.js -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
