@@ -12,10 +12,10 @@
 </div>
 
 <div class="flex-1 flex flex-col overflow-y-auto px-4 py-6">
-    <div class="mb-6 px-2 relative">
+    <div class="mb-6 px-2 relative" x-data="{ open: false }">
         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Workspace</p>
         @if($activeWorkspace)
-            <div id="workspace-dropdown-button" class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors shadow-sm">
+            <div @click="open = !open" @click.away="open = false" class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer transition-colors shadow-sm">
                 @if($activeWorkspace->logo)
                     <img src="{{ Storage::url($activeWorkspace->logo) }}" alt="Logo" class="w-6 h-6 rounded object-cover shrink-0">
                 @else
@@ -25,7 +25,7 @@
                 <i class='bx bx-chevron-down text-slate-400'></i>
             </div>
 
-            <div id="workspace-dropdown-menu" class="hidden absolute left-2 right-2 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden">
+            <div x-show="open" x-cloak class="absolute left-2 right-2 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden">
                 <div class="max-h-48 overflow-y-auto py-1">
                     @foreach($workspaces as $ws)
                         @if($ws->id !== $activeWorkspace->id)
@@ -44,24 +44,11 @@
                     @endforeach
                 </div>
                 <div class="border-t border-slate-100 p-1">
-                    <button type="button" onclick="window.dispatchEvent(new CustomEvent('close-sidebar')); window.dispatchEvent(new CustomEvent('open-workspace-setup-modal')); document.getElementById('workspace-dropdown-menu').classList.add('hidden');" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
+                    <button type="button" onclick="window.dispatchEvent(new CustomEvent('close-sidebar')); window.dispatchEvent(new CustomEvent('open-workspace-setup-modal'));" @click="open = false" class="w-full text-left flex items-center gap-2 px-3 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors text-sm font-bold">
                         <i class='bx bx-plus-circle text-lg'></i> Join / Create
                     </button>
                 </div>
             </div>
-
-            <script>
-                document.getElementById('workspace-dropdown-button').addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    document.getElementById('workspace-dropdown-menu').classList.toggle('hidden');
-                });
-                document.addEventListener('click', function(e) {
-                    const menu = document.getElementById('workspace-dropdown-menu');
-                    if (!menu.classList.contains('hidden') && !menu.contains(e.target)) {
-                        menu.classList.add('hidden');
-                    }
-                });
-            </script>
         @else
             <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 shadow-sm opacity-50">
                 <span class="font-bold text-sm text-slate-800 flex-1">No Workspace</span>
