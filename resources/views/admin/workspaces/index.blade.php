@@ -71,7 +71,16 @@
     </div>
 
     <!-- Workspaces Table -->
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <div x-data="{ showEdit: false, editId: null, editName: '', editType: '', editDescription: '', showDelete: false, deleteId: null, deleteName: '', deleteMembers: 0 }" class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        
+        {{-- Admin Warning Banner --}}
+        <div class="bg-amber-50 border-b border-amber-200 px-6 py-3 flex items-center gap-3">
+            <i class='bx bx-error text-amber-500 text-lg shrink-0'></i>
+            <p class="text-sm font-bold text-amber-700">
+                <span class="font-black">System Admin Mode:</span> Changes made here are privileged overrides and will directly affect all workspace members and their data.
+            </p>
+        </div>
+
         <table class="w-full text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 border-b border-slate-200">
@@ -81,6 +90,7 @@
                     <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Join Code</th>
                     <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Members</th>
                     <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500">Created</th>
+                    <th class="py-4 px-6 font-black text-xs uppercase tracking-widest text-slate-500 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -123,10 +133,27 @@
                         </td>
                         <td class="py-4 px-6 text-sm font-bold text-slate-600">{{ $workspace->users()->count() }}</td>
                         <td class="py-4 px-6 text-sm font-bold text-slate-500">{{ $workspace->created_at->format('M d, Y') }}</td>
+                        <td class="py-4 px-6 text-right">
+                            <div class="flex items-center justify-end gap-1.5">
+                                <button @click="editId = {{ $workspace->id }}; editName = {{ json_encode($workspace->name) }}; editType = {{ json_encode($workspace->type) }}; editDescription = {{ json_encode($workspace->description ?? '') }}; showEdit = true"
+                                        class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit Workspace">
+                                    <i class='bx bx-edit text-base'></i>
+                                </button>
+                                <button @click="deleteId = {{ $workspace->id }}; deleteName = {{ json_encode($workspace->name) }}; deleteMembers = {{ $workspace->users()->count() }}; showDelete = true"
+                                        class="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Delete Workspace">
+                                    <i class='bx bx-trash text-base'></i>
+                                </button>
+                                <a href="{{ route('admin.workspaces.view', $workspace) }}"
+                                   class="p-2 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors" title="View Workspace">
+                                    <i class='bx bx-show text-base'></i>
+                                </a>
+                            </div>
+                        </td>
+
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="py-10 px-6 text-center text-slate-500 font-bold">No workspaces yet. Create one to get started.</td>
+                        <td colspan="7" class="py-10 px-6 text-center text-slate-500 font-bold">No workspaces yet. Create one to get started.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -142,6 +169,66 @@
         </div>
     </div>
     @endif
+
+    {{-- ─── ADMIN WARNING: EDIT MODAL ──────────────────── --}}
+    <div x-show="showEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showEdit=false">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" @click="showEdit=false" x-show="showEdit" x-transition.opacity></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10" x-show="showEdit" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+            {{-- Admin Warning Header --}}
+            <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 rounded-t-2xl flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600 text-xl shrink-0"><i class='bx bx-shield-quarter'></i></div>
+                <div>
+                    <div class="font-black text-amber-800">System Admin Override</div>
+                    <div class="text-xs font-bold text-amber-600">This action will affect the workspace and all its members.</div>
+                </div>
+            </div>
+            <form method="POST" :action="`/admin/workspaces/${editId}`" class="p-6 space-y-4">
+                @csrf @method('PATCH')
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Workspace Name</label>
+                    <input type="text" name="name" :value="editName" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800 outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Type</label>
+                    <select name="type" :value="editType" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none">
+                        <option value="company" :selected="editType === 'company'">Company</option>
+                        <option value="team" :selected="editType === 'team'">Team</option>
+                        <option value="personal" :selected="editType === 'personal'">Personal</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Description</label>
+                    <textarea name="description" rows="2" :value="editDescription" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-medium text-sm outline-none resize-none" x-text="editDescription"></textarea>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" @click="showEdit=false" class="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- ─── ADMIN WARNING: DELETE MODAL ──────────────────── --}}
+    <div x-show="showDelete" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showDelete=false">
+        <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" @click="showDelete=false" x-show="showDelete" x-transition.opacity></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 z-10 text-center" x-show="showDelete" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+            <div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center text-red-500 text-3xl mx-auto mb-4"><i class='bx bx-trash'></i></div>
+            <h3 class="text-lg font-black text-slate-900 mb-1">Delete Workspace?</h3>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 text-left">
+                <p class="text-xs font-black text-amber-700 flex items-center gap-1.5 mb-1"><i class='bx bx-error'></i> System Admin Warning</p>
+                <p class="text-xs font-bold text-amber-600">Deleting "<span x-text="deleteName" class="font-black"></span>" will permanently remove this workspace and all data for its <span x-text="deleteMembers" class="font-black"></span> member(s). This cannot be undone.</p>
+            </div>
+            <form method="POST" :action="`/admin/workspaces/${deleteId}`">
+                @csrf @method('DELETE')
+                <div class="flex gap-3">
+                    <button type="button" @click="showDelete=false" class="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl transition-colors">Delete Permanently</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
 
     <!-- Create Workspace Modal -->
     <div id="create-workspace-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -269,4 +356,24 @@
         ownerSelected.classList.add('hidden');
     }
     </script>
+
+@push('scripts')
+<script>
+function wsAdminManager() {
+    return {
+        showEdit: false, editId: null, editName: '', editType: '', editDescription: '',
+        showDelete: false, deleteId: null, deleteName: '', deleteMembers: 0,
+
+        openEdit(id, name, type, description) {
+            this.editId = id; this.editName = name; this.editType = type; this.editDescription = description;
+            this.showEdit = true;
+        },
+        openDelete(id, name, members) {
+            this.deleteId = id; this.deleteName = name; this.deleteMembers = members;
+            this.showDelete = true;
+        },
+    };
+}
+</script>
+@endpush
 @endsection

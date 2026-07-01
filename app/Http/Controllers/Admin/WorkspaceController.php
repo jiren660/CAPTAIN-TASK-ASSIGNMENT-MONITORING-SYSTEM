@@ -75,4 +75,28 @@ class WorkspaceController extends Controller
             return back()->with('error', 'Failed to create workspace: ' . $e->getMessage());
         }
     }
+
+    public function update(Request $request, Workspace $workspace)
+    {
+        $request->validate([
+            'name'        => 'required|string|max:150',
+            'type'        => 'required|in:company,team,personal',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $workspace->update([
+            'name'        => $request->name,
+            'type'        => $request->type,
+            'description' => $request->description,
+        ]);
+
+        return back()->with('success', 'Workspace "' . $workspace->name . '" updated by system admin.');
+    }
+
+    public function destroy(Workspace $workspace)
+    {
+        $name = $workspace->name;
+        $workspace->delete();
+        return back()->with('success', 'Workspace "' . $name . '" has been permanently deleted.');
+    }
 }

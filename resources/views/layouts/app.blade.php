@@ -100,13 +100,12 @@
 
                         <div x-show="open" x-cloak
                              x-transition:enter="transition ease-out duration-200"
-                             x-transition:enter-start="transform opacity-0 scale-95"
-                             x-transition:enter-end="transform opacity-100 scale-100"
+                             x-transition:enter-start="transform opacity-0 scale-95 sm:translate-y-2"
+                             x-transition:enter-end="transform opacity-100 scale-100 sm:translate-y-0"
                              x-transition:leave="transition ease-in duration-75"
-                             x-transition:leave-start="transform opacity-100 scale-100"
-                             x-transition:leave-end="transform opacity-0 scale-95"
-                             class="absolute right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-[80vh]"
-                             style="width: 500px; max-width: calc(100vw - 2rem);">
+                             x-transition:leave-start="transform opacity-100 scale-100 sm:translate-y-0"
+                             x-transition:leave-end="transform opacity-0 scale-95 sm:translate-y-2"
+                             class="fixed inset-0 top-[64px] sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 w-full sm:w-[420px] bg-white sm:border border-slate-200 sm:rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-[calc(100vh-64px)] sm:max-h-[80vh]">
                             
                             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                                 <h3 class="font-extrabold text-lg text-slate-800 tracking-tight">Notifications</h3>

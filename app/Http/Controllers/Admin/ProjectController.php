@@ -48,6 +48,18 @@ class ProjectController extends Controller
         return view('admin.projects.index', compact('projects', 'workspaces', 'counts'));
     }
 
+    public function update(Request $request, Project $project)
+    {
+        $request->validate([
+            'name'        => 'required|string|max:255',
+            'status'      => 'required|in:active,completed,on_hold',
+            'description' => 'nullable|string',
+        ]);
+
+        $project->update($request->only('name', 'status', 'description'));
+        return back()->with('success', 'Project "' . $project->name . '" updated by system admin.');
+    }
+
     public function destroy(Project $project)
     {
         if ($project->thumbnail) {

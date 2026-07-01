@@ -88,4 +88,20 @@ class TaskOverviewController extends Controller
             'statusBreakdown', 'priorityBreakdown', 'topAssignees'
         ));
     }
+    public function update(Request $request, Task $task)
+    {
+        $request->validate([
+            'title'    => 'required|string|max:255',
+            'status'   => 'required|in:To Do,In Progress,In Review,Done,Blocked',
+            'priority' => 'required|in:low,medium,high,urgent',
+        ]);
+        $task->update($request->only('title', 'status', 'priority'));
+        return back()->with('success', 'Task updated by system admin.');
+    }
+
+    public function destroy(Task $task)
+    {
+        $task->delete();
+        return back()->with('success', 'Task deleted by system admin.');
+    }
 }

@@ -4,7 +4,16 @@
 
 @section('content')
 
-    {{-- ── Stat Cards Row ─────────────────────────────────────────────────── --}}
+    
+{{-- Admin Warning Banner --}}
+<div class="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-3.5 mb-5 flex items-center gap-3">
+    <i class='bx bx-shield-quarter text-amber-500 text-xl shrink-0'></i>
+    <p class="text-sm font-bold text-amber-700">
+        <span class="font-black">System Admin Mode:</span> Changes to tasks here are privileged overrides affecting workspace users.
+    </p>
+</div>
+
+{{-- ─── Stat Cards Row ─────────────────────────────────────────────────── --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
 
         {{-- Total Tasks --}}
@@ -130,7 +139,7 @@
     </div>
 
     {{-- ── Task Directory Table ─────────────────────────────────────────── --}}
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div x-data="{ showEdit: false, editId: '', editTitle: '', editStatus: '', editPriority: '', showDelete: false, deleteId: '', deleteName: '' }" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
         {{-- Table Header / Filter bar --}}
         <div class="px-6 py-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
@@ -279,6 +288,22 @@
                         <span class="text-sm font-bold text-slate-300">—</span>
                     @endif
                 </div>
+
+                {{-- Admin Actions --}}
+                <div class="flex items-center gap-1 shrink-0">
+                    <button @click="editId = '{{ $task->getRouteKey() }}'; editTitle = {{ json_encode($task->title) }}; editStatus = '{{ $task->status }}'; editPriority = '{{ $task->priority }}'; showEdit = true"
+                            class="p-1.5 rounded-lg text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 transition-colors" title="Edit Task">
+                        <i class='bx bx-edit text-sm'></i>
+                    </button>
+                    <button @click="deleteId = '{{ $task->getRouteKey() }}'; deleteName = {{ json_encode($task->title) }}; showDelete = true"
+                            class="p-1.5 rounded-lg text-slate-300 hover:text-red-600 hover:bg-red-50 transition-colors" title="Delete Task">
+                        <i class='bx bx-trash text-sm'></i>
+                    </button>
+                    <a href="{{ route('admin.tasks.view', $task) }}"
+                       class="p-1.5 rounded-lg text-slate-300 hover:text-emerald-600 hover:bg-emerald-50 transition-colors" title="View Task">
+                        <i class='bx bx-show text-sm'></i>
+                    </a>
+                </div>
             </div>
             @empty
             <div class="px-6 py-16 text-center">
@@ -296,6 +321,88 @@
         </div>
         @endif
     </div>
+
+{{-- ─── ADMIN EDIT TASK MODAL ──────────────────────────────────── --}}
+<div x-show="showEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showEdit=false">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" @click="showEdit=false" x-show="showEdit" x-transition.opacity></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10" x-show="showEdit" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+        <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 rounded-t-2xl flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600 text-xl shrink-0"><i class='bx bx-shield-quarter'></i></div>
+            <div>
+                <div class="font-black text-amber-800">System Admin Override</div>
+                <div class="text-xs font-bold text-amber-600">This change will affect all assignees of this task.</div>
+            </div>
+        </div>
+        <form method="POST" :action="`/admin/tasks/${editId}`" class="p-6 space-y-4">
+            @csrf @method('PATCH')
+            <div>
+                <label class="block text-sm font-black text-slate-700 mb-1.5">Task Title</label>
+                <input type="text" name="title" :value="editTitle" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-800 outline-none transition-all">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Status</label>
+                    <select name="status" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none text-sm">
+                        @foreach(['To Do','In Progress','In Review','Done','Blocked'] as $st)
+                        <option value="{{ $st }}" x-bind:selected="editStatus === '{{ $st }}'">{{ $st }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">Priority</label>
+                    <select name="priority" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none text-sm">
+                        @foreach(['low','medium','high','urgent'] as $p)
+                        <option value="{{ $p }}" x-bind:selected="editPriority === '{{ $p }}'">{{ ucfirst($p) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button type="button" @click="showEdit=false" class="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- ─── ADMIN DELETE TASK MODAL ──────────────────────────────────── --}}
+<div x-show="showDelete" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showDelete=false">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" @click="showDelete=false" x-show="showDelete" x-transition.opacity></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 z-10 text-center" x-show="showDelete" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+        <div class="w-14 h-14 rounded-2xl bg-red-100 flex items-center justify-center text-red-500 text-3xl mx-auto mb-4"><i class='bx bx-trash'></i></div>
+        <h3 class="text-lg font-black text-slate-900 mb-1">Delete Task?</h3>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 text-left">
+            <p class="text-xs font-black text-amber-700 flex items-center gap-1.5 mb-1"><i class='bx bx-error'></i> System Admin Warning</p>
+            <p class="text-xs font-bold text-amber-600">Deleting "<span x-text="deleteName" class="font-black"></span>" will permanently remove it and all its subtasks. This cannot be undone.</p>
+        </div>
+        <form method="POST" :action="`/admin/tasks/${deleteId}`">
+            @csrf @method('DELETE')
+            <div class="flex gap-3">
+                <button type="button" @click="showDelete=false" class="flex-1 py-2.5 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-bold rounded-xl transition-colors">Delete Permanently</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+function taskAdminManager() {
+    return {
+        showEdit: false, editId: '', editTitle: '', editStatus: '', editPriority: '',
+        showDelete: false, deleteId: '', deleteName: '',
+        openEdit(id, title, status, priority) {
+            this.editId = id; this.editTitle = title; this.editStatus = status; this.editPriority = priority;
+            this.showEdit = true;
+        },
+        openDelete(id, name) {
+            this.deleteId = id; this.deleteName = name;
+            this.showDelete = true;
+        },
+    };
+}
+</script>
+@endpush
 
 <script>
     document.getElementById('admin-task-search').addEventListener('keydown', function(e) {

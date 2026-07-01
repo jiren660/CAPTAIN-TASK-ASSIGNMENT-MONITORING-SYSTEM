@@ -125,14 +125,14 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasWorkspace::class])-
 
 // ── System Admin ──────────────────────────────────────────────────────────────
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', function () {
-        return view('admin.dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/workspaces', [\App\Http\Controllers\Admin\WorkspaceController::class, 'index'])
          ->name('workspaces.index');
     Route::post('/workspaces', [\App\Http\Controllers\Admin\WorkspaceController::class, 'store'])
          ->name('workspaces.store');
+    Route::patch('/workspaces/{workspace}',  [\App\Http\Controllers\Admin\WorkspaceController::class, 'update'])->name('workspaces.update');
+    Route::delete('/workspaces/{workspace}', [\App\Http\Controllers\Admin\WorkspaceController::class, 'destroy'])->name('workspaces.destroy');
 
     Route::get('/users',                   [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('users.index');
     Route::post('/users',                  [\App\Http\Controllers\Admin\UserController::class, 'store'])->name('users.store');
@@ -141,9 +141,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::delete('/users/{user}',         [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/users/search',            [\App\Http\Controllers\Admin\UserController::class, 'search'])->name('users.search');
 
-    Route::get('/projects',                [\App\Http\Controllers\Admin\ProjectController::class, 'index'])->name('projects.index');
-    Route::delete('/projects/{project}',   [\App\Http\Controllers\Admin\ProjectController::class, 'destroy'])->name('projects.destroy');
+    Route::get('/projects',                 [\App\Http\Controllers\Admin\ProjectController::class, 'index'])->name('projects.index');
+    Route::patch('/projects/{project}',     [\App\Http\Controllers\Admin\ProjectController::class, 'update'])->name('projects.update');
+    Route::delete('/projects/{project}',    [\App\Http\Controllers\Admin\ProjectController::class, 'destroy'])->name('projects.destroy');
 
-    Route::get('/tasks', [\App\Http\Controllers\Admin\TaskOverviewController::class, 'index'])
-         ->name('tasks.index');
+    Route::get('/tasks',                    [\App\Http\Controllers\Admin\TaskOverviewController::class, 'index'])->name('tasks.index');
+    Route::patch('/tasks/{task}',           [\App\Http\Controllers\Admin\TaskOverviewController::class, 'update'])->name('tasks.update');
+    Route::delete('/tasks/{task}',          [\App\Http\Controllers\Admin\TaskOverviewController::class, 'destroy'])->name('tasks.destroy');
+
+    // System Admin Preview Routes
+    Route::get('/workspaces/{workspace}/view', [\App\Http\Controllers\Admin\PreviewController::class, 'workspace'])->name('workspaces.view');
+    Route::get('/projects/{project}/view',     [\App\Http\Controllers\Admin\PreviewController::class, 'project'])->name('projects.view');
+    Route::get('/tasks/{task}/view',           [\App\Http\Controllers\Admin\PreviewController::class, 'task'])->name('tasks.view');
 });
