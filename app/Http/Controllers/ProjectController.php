@@ -417,8 +417,30 @@ class ProjectController extends Controller
             return back()->withErrors(['new_creator_id' => 'The selected user is not a member of this workspace.']);
         }
 
-        $project->update(['created_by' => $newCreator->id]);
+        // Find a space the new creator belongs to within this workspace.
+        // Prefer a space where they are an admin, otherwise take any space they belong to.
+        $newSpaceId = null;
+        $creatorSpaces = $newCreator->spaces()
+            ->whereHas('workspace', fn($q) => $q->where('workspaces.id', $workspace->id))
+            ->get();
 
-        return back()->with('success', 'Project creator transferred to ' . $newCreator->first_name . ' ' . $newCreator->last_name . '.');
+        if ($creatorSpaces->isNotEmpty()) {
+            // Prefer admin role, otherwise pick the first one
+            $adminSpace = $creatorSpaces->firstWhere(fn($s) => $s->pivot->role === 'space_admin');
+            $newSpaceId = $adminSpace ? $adminSpace->id : $creatorSpaces->first()->id;
+        }
+
+        // Update creator and space
+        $project->update([
+            'created_by' => $newCreator->id,
+            'space_id'   => $newSpaceId,
+        ]);
+
+        // Remove all assignees from every task in this project
+        $project->tasks()->each(function ($task) {
+            $task->assignees()->detach();
+        });
+
+        return back()->with('success', 'Project transferred to ' . $newCreator->first_name . ' ' . $newCreator->last_name . '. Space updated and all task assignees have been cleared.');
     }
 }

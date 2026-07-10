@@ -22,10 +22,12 @@
     </div>
 
     {{-- Premium Hero Header --}}
-    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 p-8 text-white shadow-xl">
-        {{-- Glowing Orbs --}}
-        <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"></div>
-        <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
+    <div class="relative rounded-3xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-800 p-8 text-white shadow-xl">
+        {{-- Glowing Orbs (contained so they don't overflow the rounded corners) --}}
+        <div class="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none">
+            <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-2xl"></div>
+            <div class="absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-purple-400/30 blur-3xl"></div>
+        </div>
         
         <div class="relative z-10 flex flex-col md:flex-row md:items-start justify-between gap-6">
             <div class="flex items-start gap-6">
@@ -45,10 +47,11 @@
                     </template>
 
                     @if($isCreator || $isOwner)
-                    <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer backdrop-blur-sm rounded-full"
-                         @click="$dispatch('open-project-logo-modal', { id: '{{ $project->id }}', name: '{{ addslashes($project->name) }}', action: '{{ route('projects.thumbnail.upload', $project) }}' })" title="Upload Thumbnail">
+                    <label class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer backdrop-blur-sm rounded-full" title="Upload Thumbnail">
+                        <input type="file" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" 
+                               @change="$dispatch('open-project-logo-modal', { id: '{{ $project->id }}', name: {{ json_encode($project->name) }}, action: '{{ route('projects.thumbnail.upload', $project) }}', file: $event.target.files[0] }); $event.target.value = '';">
                         <i class='bx bx-camera text-white text-2xl'></i>
-                    </div>
+                    </label>
                     @endif
                 </div>
 
@@ -267,7 +270,7 @@
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-600 border border-red-200">
                             <i class='bx bx-lock-alt'></i> Rejected – no new tasks allowed
                         </span>
-                    @elseif($userRole !== 'guest')
+                    @elseif($isCreator || in_array($userRole, ['owner', 'admin']))
                         <a href="{{ route('tasks.create', ['project_id' => $project->id]) }}" data-nav-link class="text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1">
                             <i class='bx bx-plus text-sm'></i> New Task
                         </a>
@@ -955,17 +958,17 @@
     cropper: null,
     isUploading: false,
     
-    initModal(id, name, action) {
+    initModal(id, name, action, file) {
         this.projectId = id;
         this.projectName = name;
         this.actionUrl = action;
         
-        // Open file input immediately
-        this.$refs.logoInput.click();
+        if (file) {
+            this.processFile(file);
+        }
     },
     
-    fileSelected(event) {
-        const file = event.target.files[0];
+    processFile(file) {
         if (!file) return;
 
         if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
@@ -1083,11 +1086,11 @@
         }, 'image/jpeg', 0.9);
     }
 }">
-    <input type="file" id="projectLogoInput" x-ref="logoInput" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" @change="fileSelected">
+    <input type="file" id="projectLogoInput" x-ref="logoInput" class="hidden" accept="image/jpeg,image/png,image/webp,image/gif" @change="processFile($event.target.files[0]); $event.target.value = '';">
     
     <!-- Upload Project Logo Modal -->
     <div x-show="open"
-         @open-project-logo-modal.window="initModal($event.detail.id, $event.detail.name, $event.detail.action)"
+         @open-project-logo-modal.window="initModal($event.detail.id, $event.detail.name, $event.detail.action, $event.detail.file)"
          @keydown.escape.window="closeModal()"
          class="relative z-[200]" aria-labelledby="modal-title" role="dialog" aria-modal="true" x-cloak>
         

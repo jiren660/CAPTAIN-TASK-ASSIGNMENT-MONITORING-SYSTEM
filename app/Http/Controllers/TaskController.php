@@ -148,16 +148,14 @@ class TaskController extends Controller
             return redirect()->route('tasks.index')->with('error', 'Guests cannot create tasks.');
         }
 
-        $isOwner = $workspace->getUserRole($user) === 'owner';
+        $userRole = $workspace->getUserRole($user);
+        $isOwnerOrAdmin = in_array($userRole, ['owner', 'admin']);
 
-        $projectFilter = function ($q) use ($isOwner, $user) {
+        $projectFilter = function ($q) use ($isOwnerOrAdmin, $user) {
             $q->where('approval_status', 'approved');
-            if (!$isOwner) {
-                $q->where(function($sq) use ($user) {
-                    $sq->where('is_public', true)
-                       ->orWhere('created_by', $user->id)
-                       ->orWhereHas('tasks.assignees', fn($aq) => $aq->where('users.id', $user->id));
-                });
+            if (!$isOwnerOrAdmin) {
+                // Users can only add tasks to projects they created
+                $q->where('created_by', $user->id);
             }
         };
 
@@ -190,6 +188,20 @@ class TaskController extends Controller
         
         if ($workspace->getUserRole(Auth::user()) === 'guest') {
             return redirect()->route('tasks.index')->with('error', 'Guests cannot create tasks.');
+        }
+
+        $projectId = $request->input('project_id');
+        if ($projectId) {
+            $project = \App\Models\Project::find($projectId);
+            if ($project) {
+                $userRole = $workspace->getUserRole(Auth::user());
+                $isOwnerOrAdmin = in_array($userRole, ['owner', 'admin']);
+                $isProjectCreator = $project->created_by === Auth::id();
+
+                if (!$isOwnerOrAdmin && !$isProjectCreator) {
+                    return redirect()->back()->with('error', 'Only the project creator and workspace admins can add tasks to this project.');
+                }
+            }
         }
 
         if ($request->filled('due_date') && $request->filled('due_time')) {

@@ -47,21 +47,7 @@
                 </a>
             </nav>
 
-            <div class="mt-8">
-                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 mb-2">Configuration</p>
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-cog text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
-                    System Settings
-                </a>
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-shield text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
-                    Roles & Permissions
-                </a>
-                <a href="#" data-nav-link class="group flex items-center px-3 py-2.5 text-sm font-bold rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                    <i class='bx bx-history text-xl mr-3 text-slate-400 group-hover:text-slate-500'></i>
-                    Audit Logs
-                </a>
-            </div>
+            
         </div>
         
         <div class="p-4 border-t border-slate-200 shrink-0">
